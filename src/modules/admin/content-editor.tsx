@@ -5,9 +5,12 @@ import { removeContent, saveContent } from "./content-actions";
 import { panels, parseOptions, weekdays } from "./config";
 import { RecordBrowser } from "./record-browser";
 import { RecordEditorDialog } from "./record-editor-dialog";
+import { CategoryOptions } from "./category-options";
+import { convertCatalogCents } from "@/modules/catalog/pricing";
+import type { MonetarySettings } from "@/modules/currencies/settings";
 import { ScheduleFields } from "@/modules/hours/schedule-fields";
 import { MediaPicker, type MediaOption } from "@/modules/media/picker";
-import { optionGroups } from "@/modules/products/options";
+import { mapOptionAmounts, optionGroups } from "@/modules/products/options";
 import { VariantEditor } from "@/modules/products/variant-editor";
 import { productStatuses, statusFor } from "./product-status";
 
@@ -18,7 +21,7 @@ type EntrySummary = Pick<Content, "id" | "name" | "description" | "slug" | "exte
 };
 type Reference = { id: string; name: string; categoryId?: string | null; active?: boolean; published?: boolean; priceCents?: number | null };
 
-export function ContentEditor({ section, record, showEditor, entries, media, categories, products, targets, schedules, affected, filters, typeKey, typeChoices }: {
+export function ContentEditor({ section, record, showEditor, entries, media, categories, products, targets, schedules, affected, filters, typeKey, typeChoices, money }: {
   section: string;
   record?: Entry | null;
   showEditor: boolean;
@@ -27,6 +30,7 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
   filters: { q: string; estado: string; categoria: string; pagina: string; tipo: string };
   typeChoices: readonly (readonly [string, string])[];
   typeKey: string;
+  money: MonetarySettings;
   categories: Reference[];
   products: Reference[];
   targets: Reference[];
@@ -42,14 +46,21 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
   const newPath = path + (query.size ? "?" + query : "");
   const specialized = ["PRODUCT", "CATEGORY", "COMBO", "PROMOTION", "HOURS"].includes(panel.kind);
   const primaryCategories = categories.filter(category => !category.categoryId);
+  const productCategory = categories.some(category => category.id === record?.subcategoryId &&
+    primaryCategories.some(parent => parent.id === category.categoryId)) ? record?.subcategoryId : record?.categoryId;
+  const toMxn = (amount: number) => convertCatalogCents(amount, money.base, "MXN", money);
 
   const title = panel.singleton ? "Configuración" : record ? "Editar registro" : "Nuevo registro";
   const form = showEditor && <>
-        {record?.archivedAt ? <p>Registro archivado. Selecciónalo en la vista de archivados para restaurarlo.</p> : <ActionForm action={saveContent.bind(null, section, record?.id ?? null)}>
+        {record?.archivedAt ? <p>Registro archivado. Selecciónalo en la vista de archivados para restaurarlo.</p> : <ActionForm action={saveContent.bind(null, section, record?.id ?? null)}
+          saveDraft={panel.kind === "PRODUCT" && !record?.published}>
           <label>Nombre<input name="name" required maxLength={120} defaultValue={record?.name ?? defaults[panel.kind]}
             placeholder={panel.kind === "HOURS" ? "Ej. Desayuno o cierre de Navidad" : undefined} /></label>
           {record && panel.kind === "PRODUCT" && <small>UUID {record.id}<br />Creado: {record.createdAt.toISOString().slice(0, 10)} · Actualizado: {record.updatedAt.toISOString().slice(0, 10)}</small>}
-          {panel.kind === "PRODUCT" && <div className="field-grid"><label>Slug<input name="slug" defaultValue={record?.slug ?? ""} placeholder="Se genera si se deja vacío" /></label><label>ID de Google Sheets<input name="externalId" maxLength={160} defaultValue={record?.externalId ?? ""} /></label></div>}
+          {panel.kind === "PRODUCT" && <>
+            <input type="hidden" name="pricingCurrency" value="MXN" />
+            <label>ID de Google Sheets<input name="externalId" maxLength={160} defaultValue={record?.externalId ?? ""} /></label>
+          </>}
           {panel.kind !== "CURRENCY" && <label>{panel.kind === "PRODUCT" ? "Descripción corta" : "Descripción"}<textarea name="description" rows={3} maxLength={2000} defaultValue={record?.description} /></label>}
           {!panel.singleton && <div className="field-grid">
             <label>Orden<input name="position" type="number" min="0" max="9999" defaultValue={record?.position ?? 0} required /></label>
@@ -58,12 +69,12 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
             </select></label> : <label className="check"><input name="published" type="checkbox" defaultChecked={record?.published} /> Publicar</label>}
           </div>}
           {specialized && panel.kind !== "PRODUCT" && <div className="field-grid"><input type="hidden" name="manageStatus" value="1" /><label className="check"><input name="active" type="checkbox" defaultChecked={record?.active ?? true} /> Activo</label><label className="check"><input name="featured" type="checkbox" defaultChecked={record?.featured} /> Destacado</label></div>}
-          {["PRODUCT", "CATEGORY"].includes(panel.kind) && <label>{panel.kind === "CATEGORY" ? "Categoría padre" : "Categoría"}<select name="categoryId" defaultValue={record?.categoryId ?? ""}>
+          {panel.kind === "CATEGORY" && <label>Categoría padre<select name="categoryId" defaultValue={record?.categoryId ?? ""}>
             <option value="">Sin categoría</option>
             {primaryCategories.filter(category => category.id !== record?.id).map(category => <option value={category.id} key={category.id}>{category.name}</option>)}
           </select></label>}
-          {panel.kind === "PRODUCT" && <label>Subcategoría<select name="subcategoryId" defaultValue={record?.subcategoryId ?? ""}><option value="">Sin subcategoría</option>
-            {categories.filter(category => category.categoryId).map(category => <option key={category.id} value={category.id}>{primaryCategories.find(parent => parent.id === category.categoryId)?.name} / {category.name}</option>)}
+          {panel.kind === "PRODUCT" && <label>Categoría<select name="productCategory" defaultValue={productCategory ?? ""}>
+            <option value="">Sin categoría</option><CategoryOptions categories={categories} />
           </select></label>}
           {panel.kind === "CATEGORY" && products.length > 0 && <label>Asignar varios platillos<select name="assign" multiple size={5}>
             {products.map(product => <option key={product.id} value={product.id}>{product.name}</option>)}
@@ -80,10 +91,15 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
           {["PRODUCT", "COMBO"].includes(panel.kind) && <MediaPicker label="Galería multimedia" name="gallery" multiple ordered
             initial={media.filter(file => record?.gallery.some(item => item.mediaId === file.id))}
             selected={record?.gallery.map(item => item.mediaId) ?? []} />}
-          {panel.kind === "CURRENCY" && <p className="muted">Tipo de cambio actualizado: {typeof properties?.updatedAt === "string" && properties.updatedAt ? new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City" }).format(new Date(properties.updatedAt)) : "sin fecha registrada"}.</p>}
+          {panel.kind === "CURRENCY" && <>
+            <p>Moneda base del catálogo: pesos mexicanos (MXN).</p>
+            {properties?.base === "USD" && <p>Al guardar, los importes existentes se convertirán a pesos con el tipo de cambio guardado.</p>}
+            <p className="muted">Tipo de cambio actualizado: {typeof properties?.updatedAt === "string" && properties.updatedAt ? new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City" }).format(new Date(properties.updatedAt)) : "sin fecha registrada"}.</p>
+          </>}
           {panel.kind === "HOURS" ? <ScheduleFields initial={parseOptions("HOURS", properties ?? { opens: "12:00", closes: "22:00" })} targets={targets} /> : <div className="field-grid">
             {panel.fields.map(field => {
-              const value = field.name === "price" ? (record?.priceCents ?? 0) / 100
+              const amount = record?.priceCents ?? 0;
+              const value = field.name === "price" ? (panel.kind === "PRODUCT" ? toMxn(amount) : amount) / 100
                 : properties?.[field.name] ?? field.initial;
               if (field.type === "currencies") return <fieldset key={field.name}><legend>{field.label}</legend>
                 {["MXN", "USD"].map(currency => <label className="check" key={currency}><input name="enabled" type="checkbox" value={currency} defaultChecked={!Array.isArray(value) || value.includes(currency)} /> {currency}</label>)}
@@ -91,7 +107,10 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
               </fieldset>;
               if (field.type === "groups") return null;
               if (field.type === "textarea") return <label key={field.name}>{field.label}<textarea name={field.name} rows={3} defaultValue={String(value)} /></label>;
-              if (field.type === "list") return <label key={field.name}>{field.label}<input name={field.name} defaultValue={Array.isArray(value) ? value.join(", ") : ""} /></label>;
+              if (field.type === "list") return <label className="ingredient-field" key={field.name}>{field.label}
+                <textarea name={field.name} rows={5} defaultValue={Array.isArray(value) ? value.join("\n") : ""} />
+                <small className="muted">Escribe un ingrediente por línea o usa comas.</small>
+              </label>;
               if (field.type === "days" || field.type === "targets") return <label key={field.name}>{field.label}<select name={field.name} multiple size={5} defaultValue={Array.isArray(value) ? value.map(String) : []}>
                 {field.type === "days" ? weekdays.map((day, index) => <option key={day} value={index}>{day}</option>) :
                   targets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -113,7 +132,7 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
               </label>;
             })}
           </div>}
-          {panel.kind === "PRODUCT" && <VariantEditor initial={optionGroups.safeParse(properties?.groups).data ?? []} />}
+          {panel.kind === "PRODUCT" && <VariantEditor initial={mapOptionAmounts(optionGroups.safeParse(properties?.groups).data ?? [], toMxn)} />}
         </ActionForm>}
         {panel.kind === "TEMPLATE" && record?.published && <div className="export-links">
           <a className="button" href={`/api/admin/export?id=${record.id}&format=pdf`}>Descargar PDF</a>

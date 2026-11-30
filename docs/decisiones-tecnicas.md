@@ -44,7 +44,8 @@
 - El menú público y su vista previa comparten los componentes y formatos del constructor. Los diseños guardados con la configuración de carrito anterior conservan la paleta y los títulos que mostraban. Los diseños nuevos aplican los títulos y colores editados directamente.
 - La búsqueda ignora acentos y consulta el nombre, la descripción, los ingredientes y la categoría. Las tarjetas muestran una miniatura cuando hay multimedia asociada. El detalle, las variantes y la galería se abren en un diálogo.
 - El carrito ocupa la pantalla completa y reserva un área desplazable para las partidas. Los importes aparecen con el mismo peso visual que el resto de la información secundaria.
-- El editor de platillos conserva los indicadores de publicación, actividad y destacado detrás de un solo desplegable. La lista de variantes usa los mismos grupos y validaciones que el carrito.
+- El editor de platillos conserva los indicadores de publicación, actividad y destacado. La selección de categoría resuelve en el servidor las referencias a su padre y subcategoría. El editor genera el identificador de URL al crear y conserva el existente al editar. El subpanel de variantes conserva los campos del platillo y comparte las validaciones del carrito.
+- Los precios y adicionales de platillos se capturan en MXN. Al guardar la configuración monetaria, las instalaciones que usaban USD como base convierten el catálogo con la tasa previa y redondean al centavo. Hasta ese guardado, el editor convierte a MXN para la captura y conserva los importes históricos que no se editaron.
 - La migración de etiquetas y alérgenos elimina las columnas normalizadas y las claves del JSON de platillos. Los ingredientes y la información alimentaria siguen disponibles.
 
 ## Rendimiento y operación

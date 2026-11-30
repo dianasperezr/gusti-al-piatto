@@ -9,6 +9,7 @@ import { Archive, ArrowDown, ArrowUp, ChevronDown, CircleCheck, CircleMinus, Fil
 import { useId, useRef, useState, useTransition } from "react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { manageContent } from "./content-actions";
+import { CategoryOptions, type CategoryOption } from "./category-options";
 import "./record-browser.css";
 
 type RecordRow = {
@@ -84,7 +85,7 @@ function CatalogRow({ record, path, current, cards, pending, selected, onSelect,
 }
 
 export function RecordBrowser({ section, records, current, categories, filters, typeChoices }: {
-  section: string; records: RecordRow[]; current?: string; categories: { id: string; name: string }[];
+  section: string; records: RecordRow[]; current?: string; categories: CategoryOption[];
   filters: { q: string; estado: string; categoria: string; pagina: string; tipo: string };
   typeChoices: readonly (readonly [string, string])[];
 }) {
@@ -136,7 +137,7 @@ export function RecordBrowser({ section, records, current, categories, filters, 
         <option value="inactive">Inactivos</option><option value="featured">Destacados</option><option value="archive">Archivados</option>
       </select></label>
       {section === "platillos" && <label>Categoría<select name="categoria" defaultValue={category}>
-        <option value="">Todas</option>{categories.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
+        <option value="">Todas</option><CategoryOptions categories={categories} />
       </select></label>}
       {typeChoices.length > 0 && <label>Tipo<select name="tipo" defaultValue={type}>
         <option value="">Todos</option>{typeChoices.map(([value, title]) => <option value={value} key={value}>{title}</option>)}
@@ -164,7 +165,7 @@ export function RecordBrowser({ section, records, current, categories, filters, 
             {section === "platillos" && <option value="move">Mover a otra categoría</option>}
           </select></label>
           {batch === "move" && <label><span className="sr-only">Categoría de destino</span><select value={destination} disabled={pending} onChange={event => setDestination(event.target.value)}>
-            <option value="">Sin categoría</option>{categories.filter(item => !("categoryId" in item && item.categoryId)).map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
+            <option value="">Sin categoría</option>{categories.filter(item => !item.categoryId).map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
           </select></label>}
           <button className="button small primary" type="button" disabled={pending || !batch} onClick={() => {
             if (batch === "archive") confirm.current?.showModal();

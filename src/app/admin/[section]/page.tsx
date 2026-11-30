@@ -8,7 +8,7 @@ import { initialVisual } from "@/modules/appearance/layout-store";
 import { db } from "@/lib/db";
 import { ActionForm } from "@/modules/admin/action-form";
 import { ContentEditor } from "@/modules/admin/content-editor";
-import { panelFor } from "@/modules/admin/config";
+import { panelFor, parseOptions } from "@/modules/admin/config";
 import { AdminShell } from "@/modules/admin/shell";
 import { requireUser } from "@/modules/auth/session";
 import { saveUser } from "@/modules/auth/users";
@@ -68,13 +68,13 @@ export default async function AdminSection({ params, searchParams }: {
     const typeKey = panel.kind === "HOURS" ? "mode" : panel.kind === "COMBO" ? "priceMode" : panel.kind === "PROMOTION" ? "method" : "";
     const typeChoices = panel.fields.find(field => field.name === typeKey)?.choices ?? [];
     const type = typeChoices.some(([key]) => key === tipo) ? tipo : undefined;
-    const [entries, record, categories, products, targets, schedules, affected] = await Promise.all([
+    const [entries, record, categories, products, targets, schedules, affected, currency] = await Promise.all([
       panel.singleton ? [] : db().content.findMany({
         where: {
           kind: panel.kind, ...(specialized ? { archivedAt: status === "archive" ? { not: null } : null } : {}),
           ...(status === "published" ? { published: true } : status === "draft" ? { published: false } :
             status === "active" ? { active: true } : status === "inactive" ? { active: false } : status === "featured" ? { featured: true } : {}),
-          ...(category ? { categoryId: category } : {}),
+          ...(category ? { AND: [{ OR: [{ categoryId: category }, { subcategoryId: category }] }] } : {}),
           ...(type ? { options: { path: [typeKey], equals: type } } : {}),
           ...(search ? { OR: [
             { id: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } },
@@ -101,6 +101,7 @@ export default async function AdminSection({ params, searchParams }: {
       panel.kind === "PRODUCT" && editable ? db().content.findMany({
         where: { kind: "COMBO", archivedAt: null, comboItems: { some: { productId: editable } } }, select: { id: true, name: true },
       }) : [],
+      panel.kind === "PRODUCT" && showEditor ? db().content.findUnique({ where: { id: "currency" }, select: { options: true } }) : null,
     ]);
     const options = record?.options as { logoId?: string } | undefined;
     const mediaIds = [record?.mediaId, options?.logoId, ...record?.gallery.map(item => item.mediaId) ?? []]
@@ -114,7 +115,7 @@ export default async function AdminSection({ params, searchParams }: {
         <Link className="button" href="/admin/monedas">Monedas visibles</Link>
       </div>}
       <ContentEditor section={section} record={record} showEditor={showEditor} filters={filters} typeChoices={typeChoices} typeKey={typeKey}
-        entries={entries.slice(0, pageSize)} media={media.map(pickerAsset)} categories={categories}
+        entries={entries.slice(0, pageSize)} media={media.map(pickerAsset)} categories={categories} money={parseOptions("CURRENCY", currency?.options ?? {})}
         products={products} targets={targets.map(target => ({ ...target, name: (labels[target.kind as keyof typeof labels] ?? "") + " / " + target.name }))}
         schedules={schedules} affected={affected} />
       <Pagination path={`/admin/${section}`} page={page} more={entries.length > pageSize} params={filters} />

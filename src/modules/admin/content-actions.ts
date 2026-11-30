@@ -9,8 +9,8 @@ import { db } from "@/lib/db";
 import { Prisma } from "@/generated/prisma/client";
 import { requireUser } from "@/modules/auth/session";
 import { normalizeNumber } from "@/modules/orders/settings";
-import { convertCents } from "@/modules/catalog/pricing";
-import { cents, decimalCents, parseGroupFields, parseGroups, uuidList } from "@/modules/products/options";
+import { convertCatalogCents } from "@/modules/catalog/pricing";
+import { cents, decimalCents, mapOptionAmounts, optionGroups, parseGroupFields, parseGroups, uuidList } from "@/modules/products/options";
 import { contentFields, panelFor, parseOptions } from "./config";
 import { productStatus, productStatuses } from "./product-status";
 
@@ -31,16 +31,20 @@ export async function saveContent(section: string, suppliedId: string | null, _:
   const values = Object.fromEntries(form);
   let savedId: string;
   try {
+    const isProduct = panel.kind === "PRODUCT";
+    const saveDraft = isProduct && values.productDraft === "1";
+    const usesCategoryPicker = isProduct && form.has("productCategory");
+    const selectedCategory = usesCategoryPicker && values.productCategory ? z.uuid().parse(values.productCategory) : null;
     const status = panel.kind === "PRODUCT" && form.has("productStatus")
       ? productStatuses[productStatus.parse(values.productStatus)] : undefined;
     const content = contentFields.parse({
       name: values.name, description: values.description ?? "", position: values.position ?? 0,
-      published: panel.singleton || (status?.published ?? values.published === "on"),
-      categoryId: ["PRODUCT", "CATEGORY"].includes(panel.kind) ? values.categoryId || null : null,
+      published: panel.singleton || !saveDraft && (status?.published ?? values.published === "on"),
+      categoryId: !usesCategoryPicker && ["PRODUCT", "CATEGORY"].includes(panel.kind) ? values.categoryId || null : null,
       mediaId: panel.media ? values.mediaId || null : null,
     });
     if (panel.kind === "CONTACT") Object.assign(values, normalizeNumber(String(values.whatsapp ?? ""), String(values.countryCode ?? "")));
-    const options = parseOptions(panel.kind, Object.fromEntries(panel.fields.filter(field => !["price", "usd"].includes(field.name)).map(field => {
+    const options = parseOptions(panel.kind, Object.fromEntries(panel.fields.filter(field => field.name !== "price").map(field => {
       const value = values[field.name] ?? field.initial;
       if (field.type === "checkbox") return [field.name, value === "on"];
       if (field.type === "days") {
@@ -49,7 +53,7 @@ export async function saveContent(section: string, suppliedId: string | null, _:
       }
       if (field.type === "currencies") return [field.name, form.getAll(field.name)];
       if (field.type === "targets") return [field.name, form.getAll(field.name)];
-      if (field.type === "list") return [field.name, String(value).split(",").map(text => text.trim()).filter(Boolean)];
+      if (field.type === "list") return [field.name, String(value).split(/[,\r\n]+/).map(text => text.trim()).filter(Boolean)];
       if (field.type === "groups") return [field.name, form.has("groupsJson") ? parseGroupFields(values.groupsJson) : parseGroups(String(value))];
       return [field.name, value];
     })));
@@ -69,11 +73,8 @@ export async function saveContent(section: string, suppliedId: string | null, _:
     const assignments = panel.kind === "CATEGORY" ? uniqueIds(form.getAll("assign")) : [];
     const priced = panel.kind === "PRODUCT" || panel.kind === "COMBO";
     const priceCents = priced ? decimalCents(String(values.price || "0")) : null;
-    const subcategoryId = panel.kind === "PRODUCT" && values.subcategoryId ? z.uuid().parse(values.subcategoryId) : null;
+    const legacySubcategory = isProduct && !usesCategoryPicker && values.subcategoryId ? z.uuid().parse(values.subcategoryId) : null;
     const externalId = panel.kind === "PRODUCT" && values.externalId ? z.string().trim().min(1).max(160).parse(values.externalId) : null;
-    const slug = panel.kind === "PRODUCT" ? z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(160).parse(
-      String(values.slug || (slugify(content.name).slice(0, 100).replace(/-$/, "") || "platillo") + slugSuffix()),
-    ) : null;
     if (panel.kind === "COMBO" && content.published && !comboIds.length) {
       return { error: "Selecciona al menos un platillo para publicar el paquete." };
     }
@@ -86,20 +87,43 @@ export async function saveContent(section: string, suppliedId: string | null, _:
 
     savedId = await db().$transaction(async tx => {
       let storedOptions = options;
+      let storedPrice = priceCents;
+      const priceInMxn = isProduct && values.pricingCurrency === "MXN";
+      if (priceInMxn || "base" in options) await tx.$queryRaw`SELECT pg_advisory_xact_lock(672553)::text`;
+      const existingProduct = isProduct && id ? await tx.content.findFirst({
+        where: { id, kind: "PRODUCT", archivedAt: null }, select: { slug: true, priceCents: true, options: true },
+      }) : null;
+      const slug = isProduct ? existingProduct?.slug ||
+        (slugify(content.name).slice(0, 100).replace(/-$/, "") || "platillo") + slugSuffix() : null;
+
+      if (priceInMxn && "groups" in options) {
+        const currency = await tx.content.findUnique({ where: { id: "currency" }, select: { options: true } });
+        const money = parseOptions("CURRENCY", currency?.options ?? {});
+        if (money.base !== "MXN") {
+          const toStored = (amount: number, original?: number | null) => {
+            if (original != null && convertCatalogCents(original, money.base, "MXN", money) === amount) return original;
+            return cents.parse(convertCatalogCents(amount, "MXN", money.base, money));
+          };
+          const previousGroups = existingProduct ? parseOptions("PRODUCT", existingProduct.options).groups : [];
+          storedPrice = toStored(priceCents ?? 0, existingProduct?.priceCents);
+          const groups = mapOptionAmounts(options.groups, (amount, group, choice) => toStored(amount,
+            previousGroups.find(entry => entry.name === group)?.choices.find(entry => entry.name === choice)?.cents));
+          storedOptions = { ...options, groups: optionGroups.parse(groups) };
+        }
+      }
       if ("base" in options) {
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(672553)::text`;
         const previous = await tx.content.findUnique({ where: { id: "currency" }, select: { options: true } });
         const prior = parseOptions("CURRENCY", previous?.options ?? {});
         const from = prior.base;
         const changed = prior.rate !== options.rate || prior.direction !== options.direction;
         storedOptions = { ...options, updatedAt: changed || !prior.updatedAt ? new Date().toISOString() : prior.updatedAt };
         if (options.base !== from) {
-          const convert = (value: number) => cents.parse(convertCents(value, from, options.base, options.rate, { direction: options.direction, rounding: "nearest", increment: 1 }));
+          const convert = (value: number) => cents.parse(convertCatalogCents(value, from, options.base, prior));
           const records = await tx.content.findMany({ where: { kind: { in: ["PRODUCT", "COMBO", "PROMOTION"] } } });
           for (const entry of records) {
             if (entry.kind === "PRODUCT") {
               const product = parseOptions("PRODUCT", entry.options);
-              const groups = product.groups.map(group => ({ ...group, choices: group.choices.map(choice => ({ ...choice, cents: convert(choice.cents) })) }));
+              const groups = optionGroups.parse(mapOptionAmounts(product.groups, convert));
               await tx.content.update({ where: { id: entry.id }, data: { priceCents: convert(entry.priceCents ?? 0), options: { ...product, groups } } });
             } else if (entry.kind === "COMBO") {
               await tx.content.update({ where: { id: entry.id }, data: { priceCents: convert(entry.priceCents ?? 0) } });
@@ -120,11 +144,17 @@ export async function saveContent(section: string, suppliedId: string | null, _:
         });
         if (duplicate) throw new Error("Selecciona otro tipo de sección. Ya hay una publicada de este tipo.");
       }
-      if (content.categoryId && (content.categoryId === id || !await tx.content.findFirst({
-        where: { id: content.categoryId, kind: "CATEGORY", categoryId: null, archivedAt: null },
+      const category = selectedCategory ? await tx.content.findFirst({
+        where: { id: selectedCategory, kind: "CATEGORY", archivedAt: null }, select: { id: true, categoryId: true },
+      }) : null;
+      if (selectedCategory && !category) throw new Error("Selecciona una categoría o subcategoría válida.");
+      const categoryId = category?.categoryId ?? category?.id ?? content.categoryId;
+      const subcategoryId = category?.categoryId ? category.id : legacySubcategory;
+      if (categoryId && (categoryId === id || !await tx.content.findFirst({
+        where: { id: categoryId, kind: "CATEGORY", categoryId: null, archivedAt: null },
       }))) throw new Error("Selecciona una categoría principal válida.");
-      if (subcategoryId && (!content.categoryId || !await tx.content.findFirst({
-        where: { id: subcategoryId, kind: "CATEGORY", categoryId: content.categoryId, archivedAt: null },
+      if (legacySubcategory && (!categoryId || !await tx.content.findFirst({
+        where: { id: legacySubcategory, kind: "CATEGORY", categoryId, archivedAt: null },
       }))) throw new Error("Selecciona una subcategoría de la categoría elegida.");
       if (id && panel.kind === "CATEGORY" && content.categoryId && await tx.content.count({ where: { categoryId: id } })) {
         throw new Error("Selecciona una categoría principal sin platillos ni subcategorías dependientes.");
@@ -141,7 +171,8 @@ export async function saveContent(section: string, suppliedId: string | null, _:
       }
 
       const active = status?.active ?? (!form.has("manageStatus") || values.active === "on");
-      const data = { ...content, options: storedOptions, active, featured: status?.featured ?? values.featured === "on", priceCents, slug, externalId, subcategoryId };
+      const data = { ...content, categoryId, subcategoryId, options: storedOptions, active, featured: status?.featured ?? values.featured === "on",
+        priceCents: storedPrice, slug, externalId };
       const record = panel.singleton && id
         ? await tx.content.upsert({ where: { id }, update: data, create: { ...data, id, kind: panel.kind } })
         : id
@@ -165,12 +196,12 @@ export async function saveContent(section: string, suppliedId: string | null, _:
   } catch (error) {
     if (error instanceof z.ZodError) return { error: error.issues[0]?.message ?? "Revisa los campos." };
     if (error instanceof Error && /^(Selecciona|Revisa)/.test(error.message)) return { error: error.message };
-    return { error: "No se pudo guardar. Comprueba las referencias y que el slug y el identificador externo sean únicos." };
+    return { error: "No se pudo guardar. Comprueba las referencias y que el identificador externo sea único." };
   }
   invalidatePublicMenu();
   revalidatePath(`/admin/${section}`);
   if (!id) redirect(`/admin/${section}?editar=${savedId}`);
-  return { success: "Cambios guardados." };
+  return { success: form.get("productDraft") === "1" && panel.kind === "PRODUCT" ? "Borrador guardado." : "Cambios guardados." };
 }
 
 export async function manageContent(section: string, ids: string[], command: z.infer<typeof commands>, categoryId?: string): Promise<FormStatus> {

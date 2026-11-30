@@ -84,18 +84,15 @@ export const behaviorChoices = behaviors.map((behavior, index) => [behavior, [
 
 export const weekdays = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
-const pricing: Field[] = [
-  { name: "price", label: "Precio en moneda base", type: "number", initial: "0", step: "0.01" },
-  { name: "usd", label: "Precio USD fijo (base MXN)", type: "number", initial: "", step: "0.01", optional: true },
-  { name: "available", label: "Disponible para el carrito", type: "checkbox", initial: true },
-];
+const availability: Field = { name: "available", label: "Disponible para el carrito", type: "checkbox", initial: true };
 
 type Panel = { title: string; kind: Kind; fields: Field[]; singleton?: boolean; admin?: boolean; media?: boolean };
 export const panels: Record<string, Panel> = {
   platillos: { title: "Platillos", kind: "PRODUCT", media: true, fields: [
-    ...pricing,
+    { name: "price", label: "Precio (MXN)", type: "number", initial: "0", step: "0.01" },
+    availability,
     { name: "details", label: "Descripción completa", type: "textarea", initial: "", optional: true },
-    { name: "ingredients", label: "Ingredientes (separados por coma)", type: "list", initial: "", optional: true },
+    { name: "ingredients", label: "Ingredientes", type: "list", initial: "", optional: true },
     { name: "nutrition", label: "Información alimentaria", type: "textarea", initial: "", optional: true },
     { name: "groups", label: "Variantes y complementos", type: "groups", initial: "", optional: true },
   ] },
@@ -103,7 +100,8 @@ export const panels: Record<string, Panel> = {
     { name: "scheduleId", label: "Regla de horario asociada", type: "schedule", initial: "", optional: true },
   ] },
   paquetes: { title: "Paquetes y combos", kind: "COMBO", media: true, fields: [
-    ...pricing,
+    { name: "price", label: "Precio en moneda base", type: "number", initial: "0", step: "0.01" },
+    availability,
     { name: "priceMode", label: "Tipo de precio", type: "select", initial: "fixed", choices: [["fixed", "Fijo"], ["calculated", "Suma de los platillos"]] },
     ...dateFields,
   ] },
@@ -179,7 +177,6 @@ export const panels: Record<string, Panel> = {
     { name: "timezone", label: "Zona horaria (IANA)", type: "text", initial: "America/Mexico_City" },
   ] },
   monedas: { title: "Monedas y precios", kind: "CURRENCY", singleton: true, admin: true, fields: [
-    { name: "base", label: "Moneda base", type: "select", initial: "MXN", choices: [["MXN", "Pesos mexicanos"], ["USD", "Dólares estadounidenses"]] },
     { name: "enabled", label: "Monedas habilitadas", type: "currencies", initial: "" },
     { name: "direction", label: "Tipo de conversión", type: "select", initial: "mxn-per-usd", choices: [["mxn-per-usd", "MXN por 1 USD"], ["usd-per-mxn", "USD por 1 MXN"]] },
     { name: "rate", label: "Tipo de cambio manual", type: "number", initial: "18", step: "0.000001" },

@@ -38,7 +38,14 @@
 .variant-editor { display: grid; gap: .6rem; }
 .variant-editor h3 { display: flex; align-items: center; gap: .45rem; font-weight: 700; }
 .variant-editor > button { justify-self: start; }
-.variant-editor .variant-group { display: grid; gap: .7rem; padding: .65rem; border-radius: .7rem; background: #f8f9f4; }
+.variant-list { display: grid; gap: .45rem; }
+.variant-list li { display: flex; align-items: center; justify-content: space-between; gap: .65rem; padding: .65rem; border: 1px solid var(--outline); border-radius: .7rem; }
+.variant-list li > span { min-width: 0; display: grid; overflow-wrap: anywhere; }
+.variant-list button { flex: none; }
+.variant-dialog-heading { display: flex; align-items: start; min-width: 0; gap: .7rem; }
+.variant-dialog-heading button { flex: none; }
+.variant-dialog-heading p { margin-top: .15rem; }
+.ingredient-field { grid-column: 1 / -1; }
 .variant-fields { display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, minmax(3.45rem, 5rem)); gap: .45rem; }
 .variant-choices { display: grid; gap: .4rem; }
 .variant-choices li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5rem, 8rem) auto; align-items: end; gap: .45rem; }
@@ -106,33 +113,37 @@
 
 .record-editor-dialog {
   position: fixed;
-  inset: 0;
+  inset: var(--editor-viewport-top, 0px) 0 var(--editor-viewport-bottom, 0px);
   margin: auto;
   width: min(calc(100% - 1.3rem), 790px);
   max-width: none;
-  max-height: min(90dvh, 950px);
+  max-height: min(calc(var(--editor-viewport-height, 100dvh) - 1.3rem), 950px);
   padding: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   border: 1px solid var(--outline);
   border-radius: 1rem;
   background: #fffdf8;
   color: var(--ink);
 }
+.record-editor-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .record-editor-dialog::backdrop { background: #20281eb5; }
 .record-editor-header {
-  position: sticky;
-  top: 0;
-  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: .65rem;
   padding: .85rem clamp(.85rem, 3vw, 1.5rem);
   border-bottom: 1px solid var(--outline);
   background: #fffdf8;
 }
 .record-editor-header h2 { font-size: 1.35rem; font-weight: 700; }
-.record-editor-body { padding: .3rem clamp(.85rem, 3vw, 1.5rem) 1.4rem; }
+.record-editor-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: .75rem;
+  padding: .3rem clamp(.85rem, 3vw, 1.5rem) 1.4rem;
+}
 html:has(.record-editor-dialog[open]) { overflow: hidden; }
 
 .schedule-fields { display: grid; gap: .85rem; }

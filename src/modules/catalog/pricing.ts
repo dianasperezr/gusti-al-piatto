@@ -55,6 +55,10 @@ export function unitCents(item: Pick<CatalogItem, "priceCents">, currency: Curre
   return convertCents(item.priceCents, base, currency, rate, settings);
 }
 
+export function convertCatalogCents(cents: number, from: Currency, to: Currency, money: Pick<MonetarySettings, "direction" | "rate">) {
+  return convertCents(cents, from, to, money.rate, { direction: money.direction, rounding: "nearest", increment: 1 });
+}
+
 type CartInput = { item?: CatalogItem; quantity: number; selections: Selections };
 type Quote = { unit: number; subtotal: number; discount: number; total: number; labels: string[]; offers: string[] };
 

@@ -19,6 +19,13 @@ export const optionGroups = z.array(optionGroup).max(12)
 export { selectionsSchema, type Selections } from "./selections.ts";
 export type OptionGroup = z.infer<typeof optionGroup>;
 
+export function mapOptionAmounts(groups: OptionGroup[], convert: (cents: number, group: string, choice: string) => number) {
+  return groups.map(group => ({
+    ...group,
+    choices: group.choices.map(choice => ({ ...choice, cents: convert(choice.cents, group.name, choice.name) })),
+  }));
+}
+
 export function parseGroups(value: string) {
   const groups = value.split("\n").filter(line => line.trim()).map(line => {
     const [name, min, max, ...choices] = line.split("|").map(field => field.trim());
