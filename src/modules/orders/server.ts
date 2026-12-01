@@ -17,6 +17,7 @@ export async function checkout(input: OrderInput) {
     return reply({ error: "Las solicitudes por WhatsApp están desactivadas." }, 409);
   }
   if (!menu.orderOpen) return reply({ error: contact.outsideText || closedText }, 409);
+  if (input.fulfillment.mode === "delivery" && !contact.deliveryEnabled) return reply({ error: "Los pedidos a domicilio ya no están disponibles. Elige un pedido en restaurante." }, 409);
   const active = new Map(menu.items.filter(item => item.available).map(item => [item.id, item]));
   const entries = lines.map(line => ({ ...line, item: active.get(line.id) }));
   const quotes = quoteCart(entries, currency, menu.rate, menu.base, money);
@@ -36,7 +37,7 @@ export async function checkout(input: OrderInput) {
   }
 
   const totals = {
-    lines: finalLines, currency, baseCurrency: menu.base, name: input.name, note: input.note,
+    lines: finalLines, currency, baseCurrency: menu.base, name: input.name, note: input.note, fulfillment: input.fulfillment,
     subtotal: finalLines.reduce((sum, line) => sum + line.subtotal, 0),
     discount: finalLines.reduce((sum, line) => sum + line.discount, 0),
     total: finalLines.reduce((sum, line) => sum + line.total, 0),
@@ -58,12 +59,12 @@ export async function checkout(input: OrderInput) {
   const url = `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent(message.toWellFormed())}`;
   if (url.length > 12000) return reply({ error: "Reduce el tamaño del carrito o de las notas para abrir WhatsApp." }, 413);
   if (contact.logRequests) {
-    const { name, ...snapshot } = summary;
+    const { name, fulfillment, ...snapshot } = summary;
     void name;
     const existing = await db().$transaction(async tx => {
       const { count } = await tx.orderRequest.createMany({
         data: {
-          id, reference: summary.reference, snapshot: { ...snapshot, fingerprint },
+          id, reference: summary.reference, snapshot: { ...snapshot, fulfillment: { ...fulfillment, address: "" }, fingerprint },
           customerNote: summary.note || null, currencyCode: currency, baseCurrency: menu.base,
           exchangeRateSnapshot: String(summary.exchange.rate),
           subtotalCents: summary.subtotal, discountCents: summary.discount, totalCents: summary.total,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { normalizeNumber } from "../src/modules/orders/settings.ts";
-import { orderBody, whatsappMessage } from "../src/modules/orders/checkout.ts";
+import { orderBody, whatsappMessage, fulfillmentDescription, defaultFulfillment } from "../src/modules/orders/checkout.ts";
 import { cartIdentity, parseCart } from "../src/modules/orders/cart.ts";
 
 const id = "58c4e858-06d8-4674-9979-69b4eca168ba";
@@ -17,6 +17,20 @@ test("el checkout rechaza importes persistidos por el cliente y cantidades invá
   assert.equal(orderBody.safeParse(body).success, true);
   assert.equal(orderBody.safeParse({ ...body, total: 1 }).success, false);
   assert.equal(orderBody.safeParse({ ...body, lines: [{ id, quantity: -2 }] }).success, false);
+});
+
+test("el pedido conserva restaurante por defecto y exige dirección y aceptación para domicilio", () => {
+  const body = { currency: "MXN", lines: [{ id, quantity: 1 }] };
+  assert.deepEqual(orderBody.parse(body).fulfillment, defaultFulfillment);
+  assert.equal(orderBody.safeParse({ ...body, fulfillment: { mode: "delivery", address: "Calle de prueba 4" } }).success, false);
+  assert.equal(orderBody.safeParse({ ...body, fulfillment: { mode: "delivery", deliveryAccepted: true, address: " " } }).success, false);
+  const delivery = orderBody.parse({ ...body, fulfillment: { mode: "delivery", deliveryAccepted: true, address: " Calle de prueba 4 ", table: "10" } }).fulfillment;
+  assert.equal(delivery.table, "");
+  assert.deepEqual(fulfillmentDescription(delivery), ["Pedido a domicilio", "Dirección: Calle de prueba 4"]);
+  const table = orderBody.parse({ ...body, fulfillment: { mode: "restaurant", service: "table", table: "Mesa 3", address: "Dirección anterior" } }).fulfillment;
+  assert.equal(table.address, "");
+  assert.deepEqual(fulfillmentDescription(table), ["Pedido en restaurante · En mesa", "Mesa: Mesa 3"]);
+  assert.deepEqual(fulfillmentDescription(), ["Pedido en restaurante · Para recoger"]);
 });
 
 test("se conserva el carrito antiguo y las selecciones equivalentes se consideran iguales", () => {

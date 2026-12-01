@@ -76,6 +76,8 @@ export async function deleteMedia(id: string): Promise<FormStatus> {
       await tx.$queryRaw`SELECT id FROM "media_assets" WHERE id = ${id}::uuid FOR UPDATE`;
       const logo = await tx.content.findFirst({ where: { kind: { in: ["DESIGN", "TEMPLATE"] }, options: { path: ["logoId"], equals: id } } });
       if (logo) throw new Error("Logotipo en uso.");
+      const delivery = await tx.content.findFirst({ where: { kind: "CONTACT", options: { path: ["deliveryImageId"], equals: id } } });
+      if (delivery) throw new Error("Imagen de entrega en uso.");
       const media = await tx.media.delete({ where: { id } });
       await tx.audit.create({ data: { userId: user.id, action: "Eliminar archivo", target: media.name } });
       return media;

@@ -141,7 +141,7 @@ export const panels: Record<string, Panel> = {
     { name: "label", label: "Texto del enlace", type: "text", initial: "", optional: true },
     { name: "url", label: "Destino del enlace", type: "url", initial: "", optional: true },
   ] },
-  plantillas: { title: "Plantillas y exportaciones", kind: "TEMPLATE", fields: [
+  plantillas: { title: "Plantillas y exportaciones", kind: "TEMPLATE", media: true, fields: [
     { name: "headline", label: "Titular de la plantilla", type: "text", initial: "", optional: true },
     { name: "logoId", label: "Logotipo de la plantilla", type: "image", initial: "", optional: true },
     { name: "logoPosition", label: "Posición del logotipo", type: "select", initial: "right", choices: [
@@ -156,6 +156,9 @@ export const panels: Record<string, Panel> = {
     { name: "format", label: "Formato", type: "select", initial: "portrait", choices: [["portrait", "Vertical"], ["square", "Cuadrado"]] },
   ] },
   pedidos: { title: "Pedidos y WhatsApp", kind: "CONTACT", singleton: true, admin: true, fields: [
+    { name: "deliveryEnabled", label: "Ofrecer pedidos a domicilio", type: "checkbox", initial: false },
+    { name: "deliveryDescription", label: "Zona y condiciones de entrega a domicilio", type: "textarea", initial: "", optional: true },
+    { name: "deliveryImageId", label: "Imagen de la zona de entrega", type: "image", initial: "", optional: true },
     { name: "whatsapp", label: "Número internacional completo de WhatsApp", type: "text", initial: "", optional: true },
     { name: "countryCode", label: "Código de país (por ejemplo, 52)", type: "text", initial: "", optional: true },
     { name: "cartEnabled", label: "Habilitar carrito", type: "checkbox", initial: true },

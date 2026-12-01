@@ -21,7 +21,12 @@
 }
 
 .picker-dialog::backdrop { background: #20281eb5; }
-.picker-panel { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; max-height: inherit; }
+.picker-panel { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; max-height: inherit; }
+.picker-drop-hint { display: flex; align-items: center; gap: .6rem; margin: 0 1rem .6rem; padding: .85rem; border: 2px dashed var(--outline); border-radius: .6rem; color: var(--quiet); font-size: .85rem; }
+.picker-dialog[data-file-drag="true"] .picker-drop-hint { border-color: var(--green); background: #e6ece0; color: var(--green); }
+.picker-dialog[data-file-drag="true"] { outline: 3px solid var(--green); }
+.media-position { display: block; color: var(--green); font-size: .75rem; }
+.picker-selection li[draggable="true"] { cursor: grab; border: 1px solid var(--outline); border-radius: .5rem; padding: .4rem; }
 .picker-header, .picker-controls, .picker-footer {
   display: flex;
   align-items: center;

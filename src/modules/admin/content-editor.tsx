@@ -53,7 +53,7 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
   const title = panel.singleton ? "Configuración" : record ? "Editar registro" : "Nuevo registro";
   const form = showEditor && <>
         {record?.archivedAt ? <p>Registro archivado. Selecciónalo en la vista de archivados para restaurarlo.</p> : <ActionForm action={saveContent.bind(null, section, record?.id ?? null)}
-          saveDraft={panel.kind === "PRODUCT" && !record?.published}>
+          saveDraft={panel.kind === "PRODUCT" && !record?.published} successDialog successHref={specialized ? newPath : undefined}>
           <label>Nombre<input name="name" required maxLength={120} defaultValue={record?.name ?? defaults[panel.kind]}
             placeholder={panel.kind === "HOURS" ? "Ej. Desayuno o cierre de Navidad" : undefined} /></label>
           {record && panel.kind === "PRODUCT" && <small>UUID {record.id}<br />Creado: {record.createdAt.toISOString().slice(0, 10)} · Actualizado: {record.updatedAt.toISOString().slice(0, 10)}</small>}
@@ -63,7 +63,6 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
           </>}
           {panel.kind !== "CURRENCY" && <label>{panel.kind === "PRODUCT" ? "Descripción corta" : "Descripción"}<textarea name="description" rows={3} maxLength={2000} defaultValue={record?.description} /></label>}
           {!panel.singleton && <div className="field-grid">
-            <label>Orden<input name="position" type="number" min="0" max="9999" defaultValue={record?.position ?? 0} required /></label>
             {panel.kind === "PRODUCT" ? <label>Estado del platillo<select name="productStatus" defaultValue={statusFor(record ?? undefined)}>
               {Object.entries(productStatuses).map(([value, status]) => <option key={value} value={value}>{status.label}</option>)}
             </select></label> : <label className="check"><input name="published" type="checkbox" defaultChecked={record?.published} /> Publicar</label>}
@@ -86,11 +85,8 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
               {product.name} · {((product.priceCents ?? 0) / 100).toFixed(2)}{!product.active || !product.published ? " (no disponible)" : ""}
             </label><input aria-label={"Cantidad de " + product.name} type="number" min="1" max="50" name={"quantity-" + product.id} defaultValue={record?.comboItems.find(item => item.productId === product.id)?.quantity ?? 1} /></div>) : <p className="muted">Crea platillos para agregarlos al paquete.</p>}
           </fieldset>}
-          {panel.media && <MediaPicker label={panel.kind === "DESIGN" ? "Portada" : "Archivo multimedia"} name="mediaId"
-            initial={media.filter(file => file.id === record?.mediaId)} selected={record?.mediaId ? [record.mediaId] : []} />}
-          {["PRODUCT", "COMBO"].includes(panel.kind) && <MediaPicker label="Galería multimedia" name="gallery" multiple ordered
-            initial={media.filter(file => record?.gallery.some(item => item.mediaId === file.id))}
-            selected={record?.gallery.map(item => item.mediaId) ?? []} />}
+          {panel.media && <MediaPicker label="Fotos y videos" name="mediaSequence" multiple ordered cover
+            initial={media} selected={[...new Set([record?.mediaId, ...record?.gallery.map(item => item.mediaId) ?? []].filter((id): id is string => !!id))]} />}
           {panel.kind === "CURRENCY" && <>
             <p>Moneda base del catálogo: pesos mexicanos (MXN).</p>
             {properties?.base === "USD" && <p>Al guardar, los importes existentes se convertirán a pesos con el tipo de cambio guardado.</p>}
@@ -144,7 +140,7 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
   </>;
 
   if (specialized) return <>
-    <RecordBrowser section={section} current={record?.id} categories={categories} filters={filters} typeChoices={typeChoices} records={entries.map(entry => {
+    <RecordBrowser key={section} section={section} current={record?.id} categories={categories} filters={filters} typeChoices={typeChoices} records={entries.map(entry => {
       const options = entry.options as Record<string, unknown> | undefined;
       const schedule = panel.kind === "HOURS" && options ? parseOptions("HOURS", options) : null;
       const period = schedule && [schedule.date || (schedule.days.length ? schedule.days.map(day => weekdays[day].slice(0, 3)).join(", ") : "Toda la semana"),

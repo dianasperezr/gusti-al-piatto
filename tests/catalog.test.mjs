@@ -6,6 +6,7 @@ import { unitCents, quoteCart } from "../src/modules/catalog/pricing.ts";
 import { applyOffers } from "../src/modules/promotions/rules.ts";
 import { parseGroupFields } from "../src/modules/products/options.ts";
 import { productStatus, productStatuses, statusFor } from "../src/modules/admin/product-status.ts";
+import { categoryTree, validateCategoryMove } from "../src/modules/admin/category-tree.ts";
 
 test("un turno nocturno de lunes sigue abierto hasta la hora final del martes", () => {
   const shift = [{ day: 1, opens: "19:00", closes: "01:30" }];
@@ -63,4 +64,21 @@ test("el desplegable representa todas las combinaciones de estados de platillos 
     assert.equal(statusFor(flags), productStatus.parse(key));
   }
   assert.equal(productStatus.safeParse("__proto__").success, false);
+});
+
+test("el árbol conserva el orden de los hermanos y reúne cada subcategoría con su padre", () => {
+  const categories = [{ id: "child-b", categoryId: "parent" }, { id: "other", categoryId: null },
+    { id: "parent", categoryId: null }, { id: "child-a", categoryId: "parent" }];
+  assert.deepEqual(categoryTree(categories).map(item => item.id), ["other", "parent", "child-b", "child-a"]);
+  assert.deepEqual(categoryTree([{ id: "orphan", categoryId: "archived-parent" }]).map(item => item.id), ["orphan"]);
+});
+
+test("los movimientos rechazan ciclos y un tercer nivel, y permiten sacar o cambiar una subcategoría", () => {
+  const categories = [{ id: "parent", categoryId: null }, { id: "child", categoryId: "parent" }, { id: "other", categoryId: null }];
+  assert.throws(() => validateCategoryMove(categories, "parent", "parent"));
+  assert.throws(() => validateCategoryMove(categories, "parent", "child"));
+  assert.throws(() => validateCategoryMove(categories, "parent", "other"), /dos niveles/);
+  assert.throws(() => validateCategoryMove(categories, "missing", null));
+  assert.doesNotThrow(() => validateCategoryMove(categories, "child", null));
+  assert.doesNotThrow(() => validateCategoryMove(categories, "child", "other"));
 });

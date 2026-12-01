@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { OrderSummary } from "./checkout";
+import { fulfillmentDescription, type OrderSummary } from "./checkout";
 import { formatPrice } from "../catalog/pricing";
 
 export function ValidatedSummary({ summary, thumbnail }: { summary: OrderSummary; thumbnail?: (id: string) => ReactNode }) {
@@ -7,6 +7,7 @@ export function ValidatedSummary({ summary, thumbnail }: { summary: OrderSummary
   const showBreakdown = !thumbnail;
   return <section className="validated-order" aria-label="Resumen validado">
     <h3>Resumen validado{showBreakdown ? " · " + summary.currency : ""}</h3>
+    {summary.fulfillment && <div className="fulfillment-summary">{fulfillmentDescription(summary.fulfillment).map(line => <p key={line}>{line}</p>)}</div>}
     <ul>{summary.lines.map((line, index) => <li key={index}>
       {thumbnail?.(line.id)}
       <div className="cart-item-copy">

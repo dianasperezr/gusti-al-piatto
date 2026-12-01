@@ -367,6 +367,8 @@
     padding: 0;
     margin-inline-start: auto;
   }
+  .product-card .product-add.product-choose { width: auto; padding-inline: .6rem; gap: .35rem; font-size: .78rem; }
+  .product-card .product-choose svg { flex: none; }
 
   .product-dialog {
     position: fixed;
@@ -568,3 +570,18 @@ html:has(.product-dialog[open], .picker-dialog[open]) { overflow: hidden; }
     .visual-section .section-cover { aspect-ratio: 2 / 1; }
   }
 }
+/* Order fulfillment uses the cart's colors and a separate modal for the delivery area. */
+.action-form .fulfillment-fields { display: grid; gap: .75rem; min-width: 0; border: 1px solid var(--outline, #ddd); padding: 1rem; border-radius: .85rem; }
+.fulfillment-fields legend { font-weight: 700; padding-inline: .25rem; }
+.fulfillment-modes { display: flex; flex-wrap: wrap; gap: .6rem; }
+.fulfillment-modes label { display: flex !important; flex: 1 1 12rem; align-items: center; gap: .5rem; padding: .8rem; border: 1px solid var(--outline, #ccc); border-radius: .65rem; cursor: pointer; }
+.fulfillment-modes label[data-selected="true"] { border-color: currentColor; background: #82936015; }
+.fulfillment-modes input { width: auto; min-height: auto; }
+.delivery-dialog { position: fixed; inset: 0; margin: auto; width: min(600px, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; padding: 1.2rem; border: 0; border-radius: 1rem; color: #262b22; background: #fffdf8; }
+.delivery-dialog::backdrop { background: #182016b5; }
+.delivery-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.delivery-dialog h2 { font-size: 1.25rem; font-weight: 700; }
+.delivery-map { position: relative; width: 100%; height: min(45vh, 370px); }
+.delivery-map img { object-fit: contain; }
+.delivery-description { white-space: pre-line; margin: 1rem 0; }
+.fulfillment-summary { margin-block: .65rem; }

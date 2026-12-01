@@ -70,6 +70,8 @@ pnpm build
 docker compose config --quiet
 ```
 
+Con PostgreSQL local disponible, `node scripts/check-catalog-db.mjs` verifica los movimientos de categorías y la eliminación con dependencias usando registros temporales en una transacción que siempre se revierte. No conserva datos de prueba.
+
 Consulta [las directivas](directivas/directivas.md), [las decisiones técnicas](docs/decisiones-tecnicas.md) y [el roadmap](directivas/roadmap.md) antes de cambiar la arquitectura o el despliegue.
 
 ## Rendimiento y controles de seguridad
@@ -100,6 +102,11 @@ La semilla es idempotente. Incluye una categoría, un platillo con variantes y c
 
 - La barra lateral agrupa el catálogo, las herramientas de operación y las integraciones. **Configuración** reúne usuarios y auditoría. **Vista previa** abre el borrador privado en otra pestaña y **Menú** abre la carta publicada.
 - **Platillos**, **Categorías**, **Paquetes**, **Promociones** y **Horarios** muestran el listado en el área principal. **Agregar nuevo registro** y **Editar** abren el formulario en una ventana. Usa lista o cuadrícula, los filtros y el menú de estado de cada fila. Selecciona varias filas para aplicar cambios en lote y usa el asa o los botones de subir y bajar para ordenar.
+- El orden se administra desde el listado; el formulario ya no pide un número. Los registros nuevos y las copias se agregan al final, y editar conserva la posición. Al guardar aparece una confirmación con un botón para volver al listado.
+- La búsqueda filtra automáticamente al escribir y los selectores se aplican al cambiar. En **Platillos**, la barra superior permite cambiar de categoría rápidamente y conserva los demás filtros.
+- **Duplicar** crea un borrador con la configuración, variantes, precios, multimedia y componentes del registro. Genera otro UUID y slug, y deja libre el identificador externo de Sheets. En categorías se copia la categoría seleccionada, sin duplicar sus subcategorías ni platillos.
+- Al seleccionar registros aparecen los botones **Duplicar** y **Eliminar**, además del icono de papelera en cada fila seleccionada. Eliminar pide confirmación y borra definitivamente; **Archivar** sigue disponible para conservar el registro. Si otro elemento utiliza un registro seleccionado, el panel indica qué relación debes retirar primero. Los archivos de la biblioteca y las solicitudes históricas se conservan.
+- **Categorías** muestra el árbol completo de categorías y subcategorías. Arrastra con el asa para ordenar entre hermanos, suelta en la zona de una categoría principal para anidar o en **Categorías principales** para sacar una subcategoría. El selector de ubicación permite lo mismo sin arrastrar. Se admiten dos niveles y los platillos asociados acompañan a su categoría. Antes de anidar una categoría con subcategorías, mueve esas subcategorías a otra ubicación.
 - En un platillo, el desplegable de categoría muestra las subcategorías debajo de su categoría padre y el identificador de URL se genera al guardar.
 - En **Variantes y complementos**, pulsa **Agregar variante** o **Editar** para abrir el subpanel. Usa mínimo 0 para un grupo opcional. **Guardar variante** la aplica al formulario del platillo. Usa **Guardar borrador** para guardar un platillo nuevo sin publicarlo.
 - Captura el precio y los importes adicionales del platillo en MXN. Puedes entrar a **Monedas y precios** para ajustar la conversión visible en USD.
@@ -108,6 +115,8 @@ La semilla es idempotente. Incluye una categoría, un platillo con variantes y c
 - Los **paquetes** admiten precio fijo o calculado a partir de sus componentes y cantidades. Publica una plantilla de paquetes o promociones para descargar un PDF/PNG o enviar el PDF a Canva.
 - En **Multimedia**, sube imágenes o videos MP4, MOV y WebM. El medio principal aparece primero en el carrusel del platillo, seguido de la galería en el orden elegido. Los límites se ajustan con `MEDIA_MAX_MB` y `MEDIA_VIDEO_MAX_SECONDS`. Los recortes usan porcentajes sobre la imagen orientada.
 - En los editores, **Seleccionar archivo** abre la biblioteca con miniaturas y búsqueda. Una carga desde esa ventana queda seleccionada en el editor. Guarda el platillo o el diseño para aplicar la selección.
+- **Fotos y videos** reúne portada y galería en una sola lista para platillos, categorías, paquetes, promociones y plantillas. El primer archivo es la portada; arrastra los archivos o usa las flechas para ordenarlos. La biblioteca admite soltar uno o varios archivos dentro de su ventana y muestra los errores de cada carga. El logotipo de las plantillas mantiene su selector propio.
+- Las tarjetas del menú muestran únicamente la portada estática (o la miniatura si la portada es un video). La galería y la reproducción de videos están en el detalle del platillo o paquete.
 - Puedes seleccionar o arrastrar varios archivos a la cola multimedia. La clasificación se aplica a la cola y cada archivo muestra su resultado. Para adjuntar una portada o aplicar un recorte, usa **Subir un archivo con recorte o portada**.
 - La nueva hoja de Sheets usa las columnas A a K, con precio en moneda base e identificador externo. El UUID sigue siendo la clave de sincronización. Al migrar una hoja anterior, envía el catálogo para actualizar los encabezados y verifica la pestaña antes de volver a importar.
 
@@ -131,7 +140,11 @@ Los precios alternativos se derivan del único importe en moneda base. Los preci
 
 El carrito se abre a pantalla completa en móvil y escritorio. Las partidas se pueden desplazar y los controles de revisión quedan accesibles al pie.
 
+El botón **Elegir variantes** abre las opciones del platillo; selecciona las obligatorias y pulsa **Agregar al carrito**. Las variantes también se pueden consultar al abrir el detalle. Con el carrito habilitado puedes agregar platillos disponibles aunque las solicitudes por WhatsApp estén desactivadas o fuera de horario. El envío conserva sus propias validaciones de disponibilidad, horarios y configuración; el carrito muestra el motivo cuando no se puede enviar.
+
 En **Pedidos y WhatsApp**, configura el número internacional completo, los textos, la disponibilidad y el registro opcional. **Monedas visibles** lleva a la configuración monetaria compartida por el menú y el carrito. Puedes usar los horarios generales y añadir una ventana específica para pedidos. Los cierres especiales se respetan en ambos casos.
+
+El carrito comienza con **Pedido en restaurante**, para recoger o para una mesa con referencia opcional. Activa **Ofrecer pedidos a domicilio** para mostrar la alternativa de entrega; carga la imagen de la zona y escribe sus condiciones en el mismo panel. Al elegir domicilio se abre esa información y el cliente confirma que está dentro de la zona antes de escribir su dirección. Es una confirmación del cliente, sin cálculo geográfico de cobertura ni tarifa de envío. El tipo de pedido, la mesa o la dirección aparecen en el resumen y en WhatsApp. El historial conserva el tipo de servicio y omite la dirección, igual que el nombre del cliente.
 
 El servidor valida el resumen y genera un enlace que incluye artículos, cantidades, notas y el total de la cuenta. Si cambia un importe, vuelve a revisar el resumen actualizado. El cliente revisa y envía el mensaje dentro de WhatsApp o WhatsApp Web. [Documentación oficial de Click to Chat](https://faq.whatsapp.com/5913398998672934).
 

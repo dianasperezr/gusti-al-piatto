@@ -4,7 +4,23 @@ import { formatPrice, type Currency } from "../catalog/pricing.ts";
 import type { MonetarySettings } from "../currencies/settings.ts";
 
 export const lineNote = z.string().trim().max(160);
+export const fulfillmentFields = z.object({
+  mode: z.enum(["restaurant", "delivery"]).default("restaurant"),
+  service: z.enum(["pickup", "table"]).default("pickup"),
+  table: z.string().trim().max(40).default(""),
+  address: z.string().trim().max(300).default(""),
+  deliveryAccepted: z.boolean().default(false),
+}).strict();
+export type Fulfillment = z.output<typeof fulfillmentFields>;
+export const defaultFulfillment: Fulfillment = { mode: "restaurant", service: "pickup", table: "", address: "", deliveryAccepted: false };
+export const fulfillment = fulfillmentFields.superRefine((value, context) => {
+  if (value.mode === "delivery" && (!value.address || !value.deliveryAccepted)) {
+    context.addIssue({ code: "custom", message: "Confirma la zona de entrega e indica la dirección.", path: ["address"] });
+  }
+}).transform(value => value.mode === "delivery" ? { ...value, service: "pickup" as const, table: "" }
+  : { ...value, address: "", deliveryAccepted: false, table: value.service === "table" ? value.table : "" });
 export const orderBody = z.object({
+  fulfillment: fulfillment.default(defaultFulfillment),
   currency: z.enum(["MXN", "USD"]),
   lines: z.array(z.object({
     id: z.uuid(), quantity: z.number().int().min(1).max(20),
@@ -23,6 +39,7 @@ export type OrderLine = {
 export type OrderSummary = {
   reference: string; lines: OrderLine[]; subtotal: number; discount: number; total: number;
   currency: Currency; baseCurrency: Currency; baseTotal: number; name: string; note: string;
+  fulfillment?: Fulfillment;
   exchange: Pick<MonetarySettings, "rate" | "direction" | "updatedAt" | "guaranteed">;
 };
 export type QuoteReply = { id: string; fingerprint: string; summary: OrderSummary; changed?: boolean; url?: string };
@@ -38,6 +55,7 @@ export function whatsappMessage(summary: OrderSummary, introduction: string) {
   ].join("\n"));
   return [
     oneLine(introduction),
+    ...fulfillmentDescription(summary.fulfillment),
     lines.join("\n\n"),
     [
       ...(summary.name ? ["Nombre: " + oneLine(summary.name)] : []),
@@ -45,4 +63,10 @@ export function whatsappMessage(summary: OrderSummary, introduction: string) {
       "Total: " + formatPrice(summary.total, summary.currency),
     ].join("\n"),
   ].filter(Boolean).join("\n\n");
+}
+
+export function fulfillmentDescription(value: Fulfillment = defaultFulfillment) {
+  return value.mode === "delivery" ? ["Pedido a domicilio", ...(value.address ? ["Dirección: " + oneLine(value.address)] : [])]
+    : [value.service === "table" ? "Pedido en restaurante · En mesa" : "Pedido en restaurante · Para recoger",
+      ...(value.service === "table" && value.table ? ["Mesa: " + oneLine(value.table)] : [])];
 }

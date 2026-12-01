@@ -4,6 +4,9 @@ import { clock, daysOfWeek, inWindow, localDateTimeAt } from "../hours/rules.ts"
 export const closedText = "El restaurante está fuera de su horario de pedidos.";
 
 export const orderSettings = {
+  deliveryEnabled: z.boolean().default(false),
+  deliveryDescription: z.string().trim().max(2000).default(""),
+  deliveryImageId: z.union([z.uuid(), z.literal("")]).default(""),
   whatsapp: z.string().regex(/^(?:[1-9]\d{7,14})?$/),
   countryCode: z.string().regex(/^(?:[1-9]\d{0,2})?$/).default(""),
   ordering: z.boolean(),

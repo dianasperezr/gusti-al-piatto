@@ -24,6 +24,8 @@
 
 ## Solicitudes de pedido
 
+- La interacción con el carrito depende de `cartEnabled` y de la disponibilidad del platillo. La habilitación de solicitudes, el número de WhatsApp y el horario general controlan únicamente el checkout. Los grupos de variantes se muestran en el detalle incluso cuando no se puede agregar o enviar; los botones de compra respetan esas restricciones. Esto evita ocultar las variantes cuando el restaurante desactiva temporalmente las solicitudes.
+
 - El navegador conserva la selección y las notas por línea. El servidor cotiza dos veces, al mostrar el resumen y al confirmar, con datos actuales del catálogo y los horarios. Una huella vincula la confirmación al resumen exacto.
 - El flujo usa Click to Chat. El registro opcional conserva la cotización y la referencia cuando se genera el enlace. El estado registrado describe una acción local y la confirmación del restaurante sucede en WhatsApp.
 - El mensaje muestra la selección y un único total. Los importes por línea y la referencia se conservan en la cotización y el historial administrativo.
@@ -37,6 +39,13 @@
 - La migración SQL añade restricciones de dominio e índices únicos parciales para las imágenes principales. Prisma administra el resto de las claves e índices.
 
 ## Experiencia del panel y del menú
+
+- El orden de los registros se asigna en el servidor: los nuevos y duplicados se anexan, las ediciones preservan su posición y el listado reordena con arrastre o flechas. Las mutaciones del catálogo comparten un bloqueo transaccional para coordinar altas, cambios de jerarquía y orden.
+- Las categorías se consultan completas con sus campos de resumen para mantener unidos padres e hijos; el resto de los listados conserva la paginación. Los filtros del árbol incluyen el padre de una coincidencia como contexto. Se mantienen los dos niveles existentes y el cambio de padre actualiza las referencias de los platillos dentro de la misma transacción.
+- La búsqueda del panel aplica una espera de 250 ms y reemplaza los parámetros de la URL, reiniciando la paginación. El guardado devuelve un resultado explícito y el formulario muestra una ventana de éxito antes de volver al listado. La eliminación definitiva valida dependencias tanto relacionales como referencias de horarios y promociones en JSON; no borra multimedia ni historial.
+- La secuencia multimedia del formulario se guarda usando las relaciones existentes: primer archivo en `Content.mediaId` y restantes en `ContentMedia`. No necesita migración. Las tarjetas públicas muestran una miniatura estática y el detalle conserva la galería. El selector permite carga múltiple al soltar archivos y mantiene las validaciones del servidor.
+- El servicio del pedido se valida con Zod y forma parte de la huella de confirmación: restaurante (recoger o mesa) o domicilio. Domicilio requiere habilitación del restaurante, aceptación de la zona y dirección. La imagen y las condiciones se configuran en `CONTACT.options`; la referencia de imagen se valida y bloquea su eliminación mientras esté en uso. La dirección se envía en el mensaje preparado de WhatsApp y se excluye del historial persistente. La cobertura es informativa y no implica geocodificación ni cálculo de envío.
+- ESLint excluye `diseño demo/dist`, el material estático de referencia con manifiesto propio; sigue verificando el código de la aplicación, scripts y pruebas.
 
 - El panel comparte la navegación por rol y muestra el progreso dentro del enlace durante una transición. Los diálogos nativos gestionan el foco y permiten cancelar con Escape.
 - Los listados de catálogo y horarios se muestran a ancho completo. El formulario se abre desde la URL del registro o desde el enlace de alta. Los horarios usan el mismo modelo de reglas con una selección semanal o por fecha.

@@ -9,8 +9,10 @@ import { ItemMedia, ProductGallery, ProductThumbnail } from "./item-media";
 import type { Selections } from "../products/options";
 import { cartIdentity, parseCart, type Cart } from "../orders/cart";
 import type { QuoteReply } from "../orders/checkout";
+import { defaultFulfillment, fulfillment as fulfillmentSchema } from "../orders/checkout";
+import { FulfillmentFields } from "../orders/fulfillment-fields";
 import { sectionControls, sectionTitle, type VisualSection } from "../appearance/layout-schema";
-import { ArrowLeft, Clock3, GlassWater, Leaf, MapPin, MessageCircle, Minus, Package, Plus, Search, ShoppingBag, Sparkles, X } from "lucide-react";
+import { ArrowLeft, Clock3, GlassWater, Leaf, MapPin, MessageCircle, Minus, Package, Plus, Search, ShoppingBag, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { MenuData } from "./menu";
 import { formatPrice, unitCents, quoteCart, convertCents, itemMediaList, previewMedia, type CatalogItem, type Currency, type PublicMedia } from "./pricing";
@@ -112,6 +114,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
   }, [menu.refresh, router]);
   const [note, setNote] = useState("");
   const [name, setName] = useState("");
+  const [fulfillment, setFulfillment] = useState(defaultFulfillment);
   const [editing, setEditing] = useState("");
   const [notice, setNotice] = useState("");
   const [feedbackSequence, incrementFeedback] = useState(0);
@@ -152,7 +155,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
   const valid = selected.filter(row => row.item && row.quote);
   const invalid = valid.length !== selected.length;
   const total = valid.reduce((sum, row) => sum + (row.quote?.total ?? 0), 0);
-  const signature = JSON.stringify({ currency, name, note, cart });
+  const signature = JSON.stringify({ currency, name, note, cart, fulfillment });
   const current = review?.signature === signature ? review : null;
   const count = selected.reduce((sum, row) => sum + row.line.quantity, 0);
   const currentId = current?.id;
@@ -176,6 +179,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
   }
 
   function add(item: CatalogItem, selections: Selections = []) {
+    if (!cartEnabled || !item.available) return;
     const matching = Object.entries(cart).find(([, line]) => cartIdentity(line.id, line.selections, line.note) === cartIdentity(item.id, selections));
     if (matching) {
       if (matching[1].quantity >= 20) { cartLimit("El carrito admite hasta 20 unidades por selección."); return; }
@@ -219,13 +223,14 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
 
   async function prepare(confirm = false) {
     if (preview || busy || !canOrder || invalid) return;
+    if (!fulfillmentSchema.safeParse(fulfillment).success) { setError("Confirma la zona de entrega e indica tu dirección."); return; }
     setBusy(true);
     setError("");
     setOpened(false);
     try {
       const response = await fetch("/api/order", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currency, name, note, lines: requestLines(), confirmation: confirm && current
+        body: JSON.stringify({ currency, name, note, fulfillment, lines: requestLines(), confirmation: confirm && current
           ? { id: current.id, fingerprint: current.fingerprint } : undefined }),
       });
       const result = await response.json() as QuoteReply & { error?: string };
@@ -267,8 +272,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
     const assets = itemMediaList(item);
     return (
       <article key={item.id} id={anchor && item.slug ? "platillo-" + item.slug : undefined} className="menu-card product-card">
-        {assets.length > 1 ? <ProductGallery assets={assets} name={item.name} kind={kind} onOpen={() => showDetails(item)} />
-          : <ProductThumbnail media={assets[0]} kind={kind} />}
+        <ProductThumbnail media={assets[0]} kind={kind} />
         {(item.featured || kind !== "dish") && <div className="product-badges">
           {item.featured && <span className="product-badge"><Sparkles size={15} aria-hidden="true" /><span className="sr-only">Destacado</span></span>}
           {kind === "combo" && <span className="product-badge"><Package size={15} aria-hidden="true" /><span className="sr-only">Combo</span></span>}
@@ -279,8 +283,12 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
           {item.description && <p className="product-description">{item.description}</p>}
           <div className="item-footer">
             <span className="item-price">{price(unitCents(item, currency, menu.rate, menu.base, menu.money))}</span>
-            {canOrder && item.available
-              ? <button className="button small add-to-cart product-add" type="button" onClick={() => item.groups.length ? showDetails(item) : add(item)} aria-label={`Agregar ${item.name} al carrito`}><Plus size={17} aria-hidden="true" /></button>
+            {cartEnabled && item.available
+              ? <button className={"button small add-to-cart product-add" + (item.groups.length ? " product-choose" : "")} type="button"
+                onClick={() => item.groups.length ? showDetails(item) : add(item)} aria-haspopup={item.groups.length ? "dialog" : undefined}
+                aria-label={item.groups.length ? `Elegir variantes de ${item.name}` : `Agregar ${item.name} al carrito`}>
+                {item.groups.length ? <><SlidersHorizontal size={17} aria-hidden="true" />Elegir variantes</> : <Plus size={17} aria-hidden="true" />}
+              </button>
               : !item.available && <span className="muted">No disponible</span>}
           </div>
         </div>
@@ -492,7 +500,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
               setCurrency(event.target.value === "USD" ? "USD" : "MXN");
               setReview(null); setOpened(false);
             }}>{menu.money.enabled.map(code => <option key={code} value={code}>{code} {code === "MXN" ? menu.money.mxnSymbol || "$" : menu.money.usdSymbol || "US$"}</option>)}</select></label>}
-            {(cartEnabled && (ordersEnabled || count > 0)) && <button type="button" className="cart-trigger" aria-haspopup="dialog" aria-label={`Carrito, ${count} artículos`} onClick={() => { if (!dialog.current?.open) dialog.current?.showModal(); }}>
+            {cartEnabled && <button type="button" className="cart-trigger" aria-haspopup="dialog" aria-label={`Carrito, ${count} artículos`} onClick={() => { if (!dialog.current?.open) dialog.current?.showModal(); }}>
               <ShoppingBag size={17} /> <span>Carrito</span><strong>{count}</strong>
             </button>}
           </div>
@@ -529,7 +537,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
         {footer()}
         </>}
       </main>
-      {cartEnabled && (count > 0 || style?.fixedHeader === false && ordersEnabled) &&
+      {cartEnabled && (count > 0 || style?.fixedHeader === false) &&
         <button type="button" className={`cart-trigger cart-floating${style?.fixedHeader === false ? "" : " cart-mobile-only"}`}
           aria-haspopup="dialog" aria-label={`Ver carrito, ${count} artículos`} onClick={() => { if (!dialog.current?.open) dialog.current?.showModal(); }}>
           <ShoppingBag size={19} aria-hidden="true" /> Ver carrito <strong>{count}</strong>
@@ -555,9 +563,12 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
               <li key={component.id}>{component.quantity} × {component.name}</li>)}</ul></div>}
             {detailItem.offers.some(offer => offer.method !== "notice") && <p>{detailItem.offers.filter(offer => offer.method !== "notice").map(offer => offer.name).join(" · ")}</p>}
             <p className="item-price">{price(unitCents(detailItem, currency, menu.rate, menu.base, menu.money))}</p>
-            {!detailItem.available ? <p className="muted">No disponible</p> : canOrder && (detailItem.groups.length > 0
-              ? <ItemOptions key={detailItem.id} item={detailItem} currency={currency} base={menu.base} rate={menu.rate} money={menu.money} onAdd={picks => add(detailItem, picks)} />
-              : <button className="button primary" type="button" onClick={() => add(detailItem)}><Plus size={17} aria-hidden="true" /> Agregar al carrito</button>)}
+            {detailItem.groups.length > 0
+              ? <ItemOptions key={detailItem.id} item={detailItem} currency={currency} base={menu.base} rate={menu.rate} money={menu.money}
+                disabled={!cartEnabled || !detailItem.available} onAdd={picks => add(detailItem, picks)} />
+              : cartEnabled && detailItem.available && <button className="button primary" type="button" onClick={() => add(detailItem)}><Plus size={17} aria-hidden="true" /> Agregar al carrito</button>}
+            {!detailItem.available && <p className="muted">Este platillo no está disponible para agregar al carrito.</p>}
+            {!cartEnabled && <p className="muted">El carrito está desactivado. Puedes consultar las variantes del platillo.</p>}
             {detailNotice && <p className="form-error" role="alert">{detailNotice}</p>}
           </>}
         </div>
@@ -569,7 +580,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
             <h2 id="cart-title">Tu carrito</h2>
           </div><button type="button" className="button cart-close" aria-label="Cerrar carrito" onClick={() => dialog.current?.close()}><X size={20} aria-hidden="true" /></button></header>
           <div className="cart-content" ref={cartContent}>
-          {!canOrder && <p className="muted">{ordersEnabled ? menu.contact.outsideText || "El restaurante está fuera de su horario de pedidos." : "Los pedidos están desactivados."}</p>}
+          {!canOrder && <p className="muted">{ordersEnabled ? menu.contact.outsideText || "El restaurante está fuera de su horario de pedidos." : "Puedes armar tu carrito. El envío de pedidos por WhatsApp está desactivado por el momento."}</p>}
           {!selected.length ? <p className="empty-menu">Tu carrito está vacío.</p> : <div className="action-form">
             {menu.contact.customerInstructions && <p>{menu.contact.customerInstructions}</p>}
             {menu.money.enabled.length > 1 && <label>Moneda del carrito<select disabled={busy} value={currency} onChange={event => {
@@ -581,6 +592,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
               <p>{opened ? (menu.contact.confirmationText || "Tu solicitud está preparada para que la envíes por WhatsApp.") : "Se abrirá WhatsApp con tu pedido preparado. Revisa el mensaje y presiona Enviar para compartirlo con el restaurante."}</p>
               {opened && <p role="status">La recepción se confirma directamente con el restaurante en WhatsApp.</p>}
             </> : <>
+              <FulfillmentFields value={fulfillment} onChange={value => { setFulfillment(value); setReview(null); setOpened(false); setError(""); }} settings={menu.contact} disabled={busy} />
               <ul className="cart-items">{selected.map(({ key, item, line, quote }) => <li className="cart-editable-line" key={key}>
                 {cartThumbnail(line.id)}
                 <div className="cart-item-copy"><strong>{item?.name ?? "Artículo no disponible"}</strong>
@@ -621,7 +633,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
             </>}
           </div>}
           <ConfirmDialog dialog={clearDialog} title="¿Vaciar el carrito?" label="Vaciar carrito" onConfirm={() => {
-            store({}); setNote(""); setName("");
+            store({}); setNote(""); setName(""); setFulfillment(defaultFulfillment);
           }} />
         </div>
       </dialog>

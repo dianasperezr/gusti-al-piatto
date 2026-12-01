@@ -13,13 +13,14 @@ import { convertCatalogCents } from "@/modules/catalog/pricing";
 import { cents, decimalCents, mapOptionAmounts, optionGroups, parseGroupFields, parseGroups, uuidList } from "@/modules/products/options";
 import { contentFields, panelFor, parseOptions } from "./config";
 import { productStatus, productStatuses } from "./product-status";
+import { deleteCatalogEntries, moveCategory } from "./catalog-mutations";
 
-export type FormStatus = { error?: string; success?: string };
+export type FormStatus = { error?: string; success?: string; redirectTo?: string };
 
 const uniqueIds = (value: unknown) => [...new Set(uuidList.parse(value))];
 const slugify = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const slugSuffix = () => "-" + randomUUID().slice(0, 8);
-const commands = z.enum(["publish", "unpublish", "activate", "deactivate", "feature", "unfeature", "archive", "restore", "move", "order", "duplicate"]);
+const commands = z.enum(["publish", "unpublish", "activate", "deactivate", "feature", "unfeature", "archive", "restore", "move", "order", "duplicate", "delete", "nest"]);
 
 export async function saveContent(section: string, suppliedId: string | null, _: FormStatus, form: FormData): Promise<FormStatus> {
   const panel = panelFor(section);
@@ -38,7 +39,7 @@ export async function saveContent(section: string, suppliedId: string | null, _:
     const status = panel.kind === "PRODUCT" && form.has("productStatus")
       ? productStatuses[productStatus.parse(values.productStatus)] : undefined;
     const content = contentFields.parse({
-      name: values.name, description: values.description ?? "", position: values.position ?? 0,
+      name: values.name, description: values.description ?? "", position: 0,
       published: panel.singleton || !saveDraft && (status?.published ?? values.published === "on"),
       categoryId: !usesCategoryPicker && ["PRODUCT", "CATEGORY"].includes(panel.kind) ? values.categoryId || null : null,
       mediaId: panel.media ? values.mediaId || null : null,
@@ -68,7 +69,9 @@ export async function saveContent(section: string, suppliedId: string | null, _:
     const quantities = comboIds.map(productId => ({
       productId, quantity: z.coerce.number().int().min(1).max(50).parse(form.get("quantity-" + productId) ?? 1),
     }));
-    const gallery = ["PRODUCT", "COMBO"].includes(panel.kind)
+    const sequence = panel.media && form.has("mediaSequence") ? uniqueIds(String(values.mediaSequence ?? "").split(",").filter(Boolean)) : null;
+    if (sequence) content.mediaId = sequence[0] ?? null;
+    const gallery = sequence ? sequence.slice(1) : ["PRODUCT", "COMBO"].includes(panel.kind)
       ? uniqueIds(String(values.gallery ?? "").split(",").map(value => value.trim()).filter(Boolean)) : [];
     const assignments = panel.kind === "CATEGORY" ? uniqueIds(form.getAll("assign")) : [];
     const priced = panel.kind === "PRODUCT" || panel.kind === "COMBO";
@@ -86,6 +89,10 @@ export async function saveContent(section: string, suppliedId: string | null, _:
     }
 
     savedId = await db().$transaction(async tx => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(672555)::text`;
+      const existing = id ? await tx.content.findFirst({ where: { id, kind: panel.kind }, select: { position: true, categoryId: true } }) : null;
+      const tail = !id ? await tx.content.aggregate({ where: { kind: panel.kind }, _max: { position: true } }) : null;
+      content.position = existing?.position ?? ((tail?._max.position ?? -1) + 1);
       let storedOptions = options;
       let storedPrice = priceCents;
       const priceInMxn = isProduct && values.pricingCurrency === "MXN";
@@ -156,9 +163,7 @@ export async function saveContent(section: string, suppliedId: string | null, _:
       if (legacySubcategory && (!categoryId || !await tx.content.findFirst({
         where: { id: legacySubcategory, kind: "CATEGORY", categoryId, archivedAt: null },
       }))) throw new Error("Selecciona una subcategoría de la categoría elegida.");
-      if (id && panel.kind === "CATEGORY" && content.categoryId && await tx.content.count({ where: { categoryId: id } })) {
-        throw new Error("Selecciona una categoría principal sin platillos ni subcategorías dependientes.");
-      }
+      if (id && panel.kind === "CATEGORY" && existing?.categoryId !== content.categoryId) await moveCategory(tx, id, content.categoryId);
       if (comboIds.length && await tx.content.count({ where: { id: { in: comboIds }, kind: "PRODUCT" } }) !== comboIds.length) {
         throw new Error("Selecciona platillos válidos.");
       }
@@ -168,6 +173,10 @@ export async function saveContent(section: string, suppliedId: string | null, _:
       if ("logoId" in options && options.logoId) {
         const logo = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "media_assets" WHERE id = ${options.logoId}::uuid AND mime_type LIKE 'image/%' FOR KEY SHARE`;
         if (!logo.length) throw new Error("Selecciona un logotipo válido.");
+      }
+      if ("deliveryImageId" in options && options.deliveryImageId) {
+        const image = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "media_assets" WHERE id = ${options.deliveryImageId}::uuid AND mime_type LIKE 'image/%' FOR KEY SHARE`;
+        if (!image.length) throw new Error("Selecciona una imagen válida para la zona de entrega.");
       }
 
       const active = status?.active ?? (!form.has("manageStatus") || values.active === "on");
@@ -182,7 +191,7 @@ export async function saveContent(section: string, suppliedId: string | null, _:
         await tx.comboItem.deleteMany({ where: { comboId: record.id } });
         await tx.comboItem.createMany({ data: quantities.map(item => ({ comboId: record.id, ...item })) });
       }
-      if (["PRODUCT", "COMBO"].includes(panel.kind)) {
+      if (sequence || ["PRODUCT", "COMBO"].includes(panel.kind)) {
         await tx.contentMedia.deleteMany({ where: { contentId: record.id } });
         await tx.contentMedia.createMany({ data: gallery.map((mediaId, position) => ({ mediaId, position, contentId: record.id })) });
       }
@@ -200,8 +209,9 @@ export async function saveContent(section: string, suppliedId: string | null, _:
   }
   invalidatePublicMenu();
   revalidatePath(`/admin/${section}`);
-  if (!id) redirect(`/admin/${section}?editar=${savedId}`);
-  return { success: form.get("productDraft") === "1" && panel.kind === "PRODUCT" ? "Borrador guardado." : "Cambios guardados." };
+  const draft = form.get("productDraft") === "1" && panel.kind === "PRODUCT";
+  return { success: draft ? "Borrador guardado correctamente." : id ? "Cambios guardados correctamente." : "Registro creado correctamente.",
+    ...(!id ? { redirectTo: `/admin/${section}?editar=${savedId}` } : {}) };
 }
 
 export async function manageContent(section: string, ids: string[], command: z.infer<typeof commands>, categoryId?: string): Promise<FormStatus> {
@@ -213,20 +223,27 @@ export async function manageContent(section: string, ids: string[], command: z.i
     const operation = commands.parse(command);
     if (!valid.length) return { error: "Selecciona al menos un registro." };
     await db().$transaction(async tx => {
-      if (operation === "order") await tx.$queryRaw`SELECT pg_advisory_xact_lock(672555)::text`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(672555)::text`;
       const list = await tx.content.findMany({ where: { id: { in: valid }, kind: panel.kind }, include: { comboItems: true, gallery: true } });
       if (list.length !== valid.length) throw new Error("Revisa la selección.");
       if (operation === "duplicate") {
+        const tail = await tx.content.aggregate({ where: { kind: panel.kind }, _max: { position: true } });
+        let position = (tail._max.position ?? -1) + 1;
         for (const source of list) {
           const copy = await tx.content.create({ data: {
             kind: source.kind, name: (source.name + " (copia)").slice(0, 120), description: source.description,
-            options: source.options ?? {}, featured: source.featured, priceCents: source.priceCents,
-            categoryId: source.categoryId, subcategoryId: source.subcategoryId, mediaId: source.mediaId, position: source.position,
+            options: source.options ?? {}, featured: source.featured, active: source.active, priceCents: source.priceCents, usdCents: source.usdCents,
+            categoryId: source.categoryId, subcategoryId: source.subcategoryId, mediaId: source.mediaId, position: position++,
             slug: source.slug ? source.slug.slice(0, 140).replace(/-$/, "") + slugSuffix() : null,
           } });
           await tx.comboItem.createMany({ data: source.comboItems.map(item => ({ ...item, comboId: copy.id })) });
           await tx.contentMedia.createMany({ data: source.gallery.map(item => ({ ...item, contentId: copy.id })) });
         }
+      } else if (operation === "delete") {
+        await deleteCatalogEntries(tx, valid);
+      } else if (operation === "nest") {
+        if (panel.kind !== "CATEGORY" || valid.length !== 1) throw new Error("Selecciona una sola categoría para moverla.");
+        await moveCategory(tx, valid[0], categoryId ? z.uuid().parse(categoryId) : null);
       } else if (operation === "order") {
         await tx.$executeRaw`
           WITH ranked AS (
@@ -268,7 +285,7 @@ export async function manageContent(section: string, ids: string[], command: z.i
     });
     invalidatePublicMenu();
     revalidatePath(`/admin/${section}`);
-    return { success: "Cambios aplicados." };
+    return { success: operation === "duplicate" ? "Copia creada con su configuración. La encontrarás como borrador al final del listado." : operation === "delete" ? "Registros eliminados correctamente." : "Cambios aplicados." };
   } catch (error) {
     return { error: error instanceof Error && /^(Selecciona|Revisa)/.test(error.message) ? error.message : "No se pudo aplicar el cambio." };
   }

@@ -20,7 +20,7 @@ function Thumbnail({ asset }: { asset?: MediaOption }) {
 }
 
 export function MediaPicker({
-  label, name, initial = [], selected = [], multiple = false, images = false, videos = false, ordered = false, maxSelections = 100, onChange,
+  label, name, initial = [], selected = [], multiple = false, images = false, videos = false, ordered = false, cover = false, maxSelections = 100, onChange,
 }: {
   label: string;
   name?: string;
@@ -30,6 +30,7 @@ export function MediaPicker({
   images?: boolean;
   videos?: boolean;
   ordered?: boolean;
+  cover?: boolean;
   maxSelections?: number;
   onChange?: (ids: string[], assets: MediaOption[]) => void;
 }) {
@@ -45,9 +46,12 @@ export function MediaPicker({
   const [pending, setPending] = useState<"loading" | "uploading" | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const uploading = useRef(false);
+  const dragDepth = useRef(0);
 
-  function change(ids: string[], uploaded?: MediaOption) {
-    const available = [...(uploaded ? [uploaded] : []), ...results, ...known];
+  function change(ids: string[], uploaded: MediaOption[] = []) {
+    const available = [...uploaded, ...results, ...known];
     const assets = ids.flatMap(id => available.find(asset => asset.id === id) ?? []);
     setKnown(assets);
     setValue(ids);
@@ -57,9 +61,9 @@ export function MediaPicker({
   function select(asset: MediaOption, uploaded = false) {
     if (multiple) {
       if (value.includes(asset.id)) change(value.filter(id => id !== asset.id));
-      else if (value.length < maxSelections) change([...value, asset.id], uploaded ? asset : undefined);
+      else if (value.length < maxSelections) change([...value, asset.id], uploaded ? [asset] : []);
     } else {
-      change([asset.id], uploaded ? asset : undefined);
+      change([asset.id], uploaded ? [asset] : []);
       dialog.current?.close();
     }
   }
@@ -81,41 +85,63 @@ export function MediaPicker({
     } catch {
       setError("No se pudieron buscar los archivos.");
     } finally {
-      setPending(null);
+      if (!uploading.current) setPending(null);
     }
   }
 
-  async function upload(file: File) {
-    if (pending || multiple && value.length >= maxSelections) return;
-    if (images && !file.type.startsWith("image/") || videos && !isVideoUpload(file)) {
-      setError(images ? "Selecciona una imagen." : "Selecciona un video.");
-      return;
-    }
+  async function upload(files: File[]) {
+    if (uploading.current || !files.length) return;
+    uploading.current = true;
     setError("");
     setPending("uploading");
+    const assets: MediaOption[] = [];
+    const failures: string[] = [];
+    const capacity = multiple ? maxSelections - value.length : 1;
+    if (files.length > capacity) failures.push(`Puedes agregar ${capacity} archivo(s) más en esta selección.`);
     try {
-      const form = new FormData();
-      form.set("file", file);
-      const response = await saveMedia(null, {}, form);
-      if (!response.asset) throw new Error(response.error || "No se pudo subir el archivo.");
-      const asset = response.asset;
-      select(asset, true);
-      setResults(previous => [asset, ...previous.filter(item => item.id !== asset.id)]);
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "No se pudo subir el archivo.");
+      for (const file of files.slice(0, capacity)) {
+        try {
+          if (images && !file.type.startsWith("image/") || videos && !isVideoUpload(file)) throw new Error(images ? "Selecciona una imagen." : "Selecciona un video.");
+          const form = new FormData();
+          form.set("file", file);
+          const response = await saveMedia(null, {}, form);
+          if (!response.asset) throw new Error(response.error || "No se pudo subir el archivo.");
+          assets.push(response.asset);
+        } catch (failure) {
+          failures.push(file.name + ": " + (failure instanceof Error ? failure.message : "No se pudo subir el archivo."));
+        }
+      }
+      if (assets.length) {
+        change(multiple ? [...value, ...assets.map(asset => asset.id)] : [assets[0].id], assets);
+        setResults(previous => [...assets, ...previous.filter(item => !assets.some(asset => asset.id === item.id))]);
+        if (!multiple && !failures.length) dialog.current?.close();
+      }
+      setError(failures.join(" "));
     } finally {
+      uploading.current = false;
       setPending(null);
     }
   }
 
   return <fieldset className="media-picker picker">
     <legend>{label}</legend>
+    {cover && <p className="muted">La primera imagen es la portada. Arrastra los archivos o usa las flechas para ordenarlos; los demás forman la galería. Si eliges un video primero, se mostrará su miniatura.</p>}
     {name && <input type="hidden" name={name} value={multiple ? value.join(",") : value[0] ?? ""} />}
     {value.length > 0 && <ul className="picker-selection">{value.map((id, index) => {
       const asset = known.find(item => item.id === id);
-      return <li key={id}>
+      return <li key={id} draggable={ordered} onDragStart={event => event.dataTransfer.setData("text/plain", id)}
+        onDragOver={event => { if (ordered && !event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
+        onDrop={event => {
+          if (!ordered || event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          const from = value.indexOf(event.dataTransfer.getData("text/plain"));
+          if (from < 0 || from === index) return;
+          const reordered = [...value];
+          reordered.splice(index, 0, ...reordered.splice(from, 1));
+          change(reordered);
+        }}>
         <Thumbnail asset={asset} />
-        <span>{asset?.name ?? "Archivo seleccionado"}</span>
+        <span>{cover && <strong className="media-position">{index === 0 ? "Portada" : `Galería · ${index}`}</strong>}{asset?.name ?? "Archivo seleccionado"}</span>
         {ordered && [-1, 1].map(direction => {
           const Icon = direction < 0 ? ArrowLeft : ArrowRight;
           return <button key={direction} type="button" className="button small" disabled={!value[index + direction]}
@@ -135,7 +161,12 @@ export function MediaPicker({
       void load("", 0);
     }}><ImageIcon size={17} aria-hidden="true" /> {value.length && !multiple ? "Cambiar archivo" : multiple ? "Seleccionar archivos" : "Seleccionar archivo"}</button>
 
-    <dialog ref={dialog} className="picker-dialog" aria-labelledby={titleId} onCancel={event => {
+    <dialog ref={dialog} className="picker-dialog" data-file-drag={dragging} aria-labelledby={titleId}
+      onDragEnter={event => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); dragDepth.current++; setDragging(true); } }}
+      onDragOver={event => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }}
+      onDragLeave={() => { dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false); }}
+      onDrop={event => { event.preventDefault(); dragDepth.current = 0; setDragging(false); void upload(Array.from(event.dataTransfer.files)); }}
+      onCancel={event => {
       if (pending === "uploading") event.preventDefault();
     }}>
       <div className="picker-panel">
@@ -158,14 +189,15 @@ export function MediaPicker({
           </button>
           <label className="button primary picker-upload" aria-disabled={!!pending || multiple && value.length >= maxSelections}>
             <Upload size={17} aria-hidden="true" /> {videos ? "Subir video" : images ? "Subir imagen" : "Subir archivo"}
-            <input type="file" className="sr-only" accept={images ? "image/jpeg,image/png,image/webp,image/avif" : videos ? videoAccept : mediaAccept}
+            <input type="file" multiple={multiple} className="sr-only" accept={images ? "image/jpeg,image/png,image/webp,image/avif" : videos ? videoAccept : mediaAccept}
               disabled={!!pending || multiple && value.length >= maxSelections} onChange={event => {
-                const file = event.target.files?.[0];
+                const files = Array.from(event.target.files ?? []);
                 event.target.value = "";
-                if (file) void upload(file);
+                void upload(files);
               }} />
           </label>
         </div>
+        <div className="picker-drop-hint"><Upload size={24} aria-hidden="true" />{dragging ? "Suelta los archivos para subirlos" : "Arrastra fotos o videos a esta ventana para subirlos"}</div>
         <div className="picker-results" aria-busy={!!pending}>
           {pending && <p role="status">{pending === "uploading" ? "Subiendo y preparando el archivo…" : "Cargando biblioteca…"}</p>}
           {error && <p className="form-error" role="alert">{error}</p>}

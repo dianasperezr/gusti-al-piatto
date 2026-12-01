@@ -70,7 +70,7 @@ export default async function AdminSection({ params, searchParams }: {
     const type = typeChoices.some(([key]) => key === tipo) ? tipo : undefined;
     const [entries, record, categories, products, targets, schedules, affected, currency] = await Promise.all([
       panel.singleton ? [] : db().content.findMany({
-        where: {
+        where: panel.kind === "CATEGORY" ? { kind: "CATEGORY" } : {
           kind: panel.kind, ...(specialized ? { archivedAt: status === "archive" ? { not: null } : null } : {}),
           ...(status === "published" ? { published: true } : status === "draft" ? { published: false } :
             status === "active" ? { active: true } : status === "inactive" ? { active: false } : status === "featured" ? { featured: true } : {}),
@@ -81,13 +81,13 @@ export default async function AdminSection({ params, searchParams }: {
             { slug: { contains: search, mode: "insensitive" } }, { externalId: { contains: search, mode: "insensitive" } },
           ] } : {}),
         },
-        select: { ...summary, options: !!typeKey }, orderBy: [...ordering], ...paging,
+        select: { ...summary, options: !!typeKey }, orderBy: [...ordering], ...(panel.kind === "CATEGORY" ? {} : paging),
       }),
       panel.singleton || editable ? db().content.findFirst({
         where: { kind: panel.kind, ...(panel.singleton ? {} : { id: editable }) }, orderBy: [...ordering], include: detail,
       }) : null,
       ["PRODUCT", "CATEGORY"].includes(panel.kind) ? db().content.findMany({
-        where: { kind: "CATEGORY", archivedAt: null }, select: { id: true, name: true, categoryId: true }, orderBy: { name: "asc" },
+        where: { kind: "CATEGORY", archivedAt: null }, select: { id: true, name: true, categoryId: true }, orderBy: [...ordering],
       }) : [],
       showEditor && ["COMBO", "CATEGORY"].includes(panel.kind) ? db().content.findMany({
         where: { kind: "PRODUCT", ...(panel.kind === "CATEGORY" ? { archivedAt: null } : {}) },
@@ -103,8 +103,8 @@ export default async function AdminSection({ params, searchParams }: {
       }) : [],
       panel.kind === "PRODUCT" && showEditor ? db().content.findUnique({ where: { id: "currency" }, select: { options: true } }) : null,
     ]);
-    const options = record?.options as { logoId?: string } | undefined;
-    const mediaIds = [record?.mediaId, options?.logoId, ...record?.gallery.map(item => item.mediaId) ?? []]
+    const options = record?.options as { logoId?: string; deliveryImageId?: string } | undefined;
+    const mediaIds = [record?.mediaId, options?.logoId, options?.deliveryImageId, ...record?.gallery.map(item => item.mediaId) ?? []]
       .filter((id): id is string => z.uuid().safeParse(id).success);
     const media = mediaIds.length ? await db().media.findMany({ where: { id: { in: mediaIds } }, select: mediaOption }) : [];
     const filters = { q: search, estado: status, categoria: category ?? "", tipo: type ?? "", pagina: page > 1 ? String(page) : "" };
@@ -115,10 +115,10 @@ export default async function AdminSection({ params, searchParams }: {
         <Link className="button" href="/admin/monedas">Monedas visibles</Link>
       </div>}
       <ContentEditor section={section} record={record} showEditor={showEditor} filters={filters} typeChoices={typeChoices} typeKey={typeKey}
-        entries={entries.slice(0, pageSize)} media={media.map(pickerAsset)} categories={categories} money={parseOptions("CURRENCY", currency?.options ?? {})}
+        entries={panel.kind === "CATEGORY" ? entries : entries.slice(0, pageSize)} media={media.map(pickerAsset)} categories={categories} money={parseOptions("CURRENCY", currency?.options ?? {})}
         products={products} targets={targets.map(target => ({ ...target, name: (labels[target.kind as keyof typeof labels] ?? "") + " / " + target.name }))}
         schedules={schedules} affected={affected} />
-      <Pagination path={`/admin/${section}`} page={page} more={entries.length > pageSize} params={filters} />
+      {panel.kind !== "CATEGORY" && <Pagination path={`/admin/${section}`} page={page} more={entries.length > pageSize} params={filters} />}
     </>;
   } else if (section === "multimedia") {
     const [records, replacement] = await Promise.all([
