@@ -335,7 +335,11 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
   }
 
   function promotions(limit = Infinity, bannerStyle: VisualSection["promotionStyle"] = "card") {
-    return <div className={"menu-grid promotion-cards promotion-style-" + bannerStyle}>{menu.promotions.slice(0, limit).map(promotion => <article className={"promotion-card" + (promotion.banner ? " promotion-highlighted" : "")} key={promotion.id}>
+    const visible = menu.promotions.slice(0, limit);
+    const horizontal = visible.length > 1;
+    return <div className={"menu-grid promotion-cards promotion-style-" + bannerStyle + (horizontal ? " promotion-row" : "")}
+      role={horizontal ? "region" : undefined} aria-label={horizontal ? "Promociones vigentes" : undefined} tabIndex={horizontal ? 0 : undefined}>
+      {visible.map(promotion => <article className={"promotion-card" + (promotion.banner ? " promotion-highlighted" : "")} key={promotion.id}>
       {promotion.media && <div className={"promotion-art" + (promotion.media.video ? " promotion-video" : "")}>
         {promotion.media.video ? <ItemMedia media={promotion.media} name={promotion.name} full /> : <Image src={promotion.media.src} alt={promotion.name} width={1200} height={800} sizes="(max-width: 600px) 100vw, 600px" unoptimized />}
       </div>}
@@ -584,8 +588,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
           </header>
           {detailItem && <>
             <ProductGallery key={detailItem.id} assets={itemMediaList(detailItem)} name={detailItem.name} kind={itemKind(detailItem)} />
-            {detailItem.description && <p>{detailItem.description}</p>}
-            {detailItem.details && detailItem.details !== detailItem.description && <p>{detailItem.details}</p>}
+            {detailItem.details && <div><h3>Descripción completa</h3><p>{detailItem.details}</p></div>}
             {!!detailItem.ingredients?.length && <div><h3>Ingredientes</h3><p>{detailItem.ingredients.join(", ")}</p></div>}
             {detailItem.components.length > 0 && <div><h3>Incluye</h3><ul>{detailItem.components.map(component =>
               <li key={component.id}>{component.quantity} × {component.name}</li>)}</ul></div>}

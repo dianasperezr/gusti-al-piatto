@@ -149,7 +149,7 @@ La semilla es idempotente. Incluye una categoría, un platillo con variantes y c
 - El registro de platillos reúne ID de Sheets, nombre y precio, categoría y estado en recuadros compactos. Debajo aparecen descripciones, ingredientes, variantes, multimedia y disponibilidad para el carrito. La información alimentaria deja de mostrarse.
 - Cada opción de variante admite una fotografía opcional desde la biblioteca. Aparece junto al selector del cliente y conserva su adicional. Guarda la variante y después el platillo para publicar los cambios.
 - Los filtros del listado administrativo muestran solo categorías principales; la columna **Tipo** indica la categoría y subcategoría del platillo.
-- En móvil, el menú utiliza filas compactas con fotografía, nombre, precio y acción de carrito, tonos crema y categorías en burbujas desplazables horizontalmente.
+- El catálogo público aprovecha el ancho disponible en escritorio y tablet, con márgenes laterales. En móvil, las tarjetas muestran la fotografía, el nombre, la descripción corta completa y la acción de carrito; el precio se consulta al abrir el detalle. El detalle conserva el precio y muestra únicamente la descripción larga bajo **Descripción completa**, si está capturada.
 - El listado y la cuadrícula de platillos muestran el precio base en MXN y sus variantes junto al nombre. Pulsa el importe con el lápiz para editarlo y **Guardar** para confirmar sin abrir el formulario completo. Las filas separan platillo, categoría, precio, estado y acciones; en pantallas estrechas se reorganizan en bloques.
 - En **Horarios**, elige horario general, horario de menú o cierre. Selecciona días en la semana o una fecha específica. Para un feriado elige **Cierre o feriado**, marca **Todo el día** y publica la regla. Para un turno como desayuno puedes elegir **Horario de menú** y asignarlo a las categorías o platillos correspondientes. En reglas simultáneas de menú gana la de mayor prioridad que esté dentro de horario.
 - En **Promociones**, selecciona directamente porcentaje, 2×1, 3×2 o disponibilidad por días, con alcance y exclusiones. Los complementos se cobran aparte. Las promociones anteriores de precio fijo por grupo siguen respetando su cantidad y precio guardados.
@@ -174,6 +174,8 @@ En **Exportaciones**, crea o edita una plantilla y elige su contenido, formato y
 ## Constructor visual y monedas
 
 En la sección **Promociones** del diseño, **Estilo de los banners de promociones** permite elegir Tarjeta (imagen arriba), Horizontal (imagen al lado) o Cartel (imagen protagonista). Las imágenes conservan su proporción y se muestran completas, sin recortes. En móvil el texto queda debajo. La opción Destacar como banner del registro añade un borde destacado. Guarda el borrador y publica el diseño para aplicar el estilo.
+
+Cuando una sección muestra varias promociones vigentes, sus banners aparecen en una fila horizontal: dos visibles en escritorio y tablet, y desplazamiento lateral para consultar los demás o navegar en móvil. Una sola promoción conserva su presentación anterior. Se respetan la programación y el límite de elementos configurados.
 
 El catálogo inicial muestra una fila horizontal de platillos por categoría, con la foto ampliada hasta los bordes de cada tarjeta. No necesita publicar un diseño para usar el carrusel. Puedes deslizar con el dedo o el panel táctil, arrastrar con el ratón o usar las flechas y el teclado. La fila conserva las variantes, los precios y la leyenda de promoción.
 
