@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
   ArrowUpRight, AudioLines, CalendarClock, ChevronDown, CircleDollarSign, FileImage, Grid2x2,
-  Images, LayoutDashboard, LogOut, BookOpen, Palette, Sandwich, Settings, Sheet, ShoppingBag, Sparkles, Utensils,
+  Images, LayoutDashboard, LogOut, BookOpen, Palette, Sandwich, Settings, Sheet, ShoppingBag, Sparkles, Utensils, Megaphone,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { signOut } from "@/modules/auth/actions";
@@ -17,6 +17,7 @@ const groups = [
     ["horarios", "/admin/horarios", "Horarios", CalendarClock],
   ] },
   { name: "Operación", items: [
+    ["avisos", "/admin/avisos", "Avisos emergentes", Megaphone],
     ["multimedia", "/admin/multimedia", "Multimedia", Images], ["diseno", "/admin/diseno", "Diseño del sitio", Palette],
     ["pedidos", "/admin/pedidos", "Pedidos y WhatsApp", ShoppingBag, true],
     ["monedas", "/admin/monedas", "Monedas y precios", CircleDollarSign, true],

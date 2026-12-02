@@ -1,0 +1,20 @@
+.announcement-dialog { position: fixed; inset: 0; margin: auto; width: min(100vw - 1.5rem, 480px); max-width: 100%; max-height: 96dvh; padding: 0; border: 0; border-radius: 1.1rem; background: #181914; color: #fffaf1; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 20px 80px #0006; }
+.announcement-dialog::backdrop { background: #141710d9; }
+.announcement-panel { position: relative; }
+.announcement-panel header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: .75rem; background: #181914f5; padding: .65rem 1rem; }
+.announcement-panel h2 { font: 700 1rem/1.3 Arial, sans-serif; overflow-wrap: anywhere; }
+.announcement-close { display: grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: 50%; background: #ffffff20; color: white; flex: none; }
+.announcement-media { position: relative; width: 100%; height: min(72dvh, 760px); background: #111; }
+.announcement-media :is(img, video) { width: 100%; height: 100%; object-fit: contain; }
+.announcement-play, .announcement-error { position: absolute; inset: 40% 1rem auto; padding: 1rem; text-align: center; background: #20251ced; border-radius: .75rem; }
+.announcement-play { display: flex; align-items: center; justify-content: center; gap: .5rem; }
+.announcement-panel footer { padding: 1rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+.announcement-panel footer p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; line-height: 1.5; margin-bottom: .75rem; }
+.announcement-panel footer button { width: 100%; min-height: 46px; border: 1px solid #ffffff50; border-radius: .65rem; font-weight: 600; }
+.announcement-dialog button:focus-visible { outline: 3px solid #e5c68a; outline-offset: 2px; }
+html:has(.announcement-dialog[open]) { overflow: hidden; }
+@media (max-width: 600px) {
+  .announcement-dialog { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .announcement-panel header { padding-top: max(.65rem, env(safe-area-inset-top)); }
+  .announcement-media { height: calc(100dvh - 165px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); min-height: 220px; }
+}

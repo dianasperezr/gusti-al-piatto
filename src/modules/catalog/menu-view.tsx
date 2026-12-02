@@ -6,17 +6,21 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ItemMedia, ProductGallery, ProductThumbnail } from "./item-media";
+import { ProductRail } from "./product-rail";
+import { ItemPromotions } from "@/modules/promotions/item-promotions";
+import { promotionConditions, promotionTitle } from "@/modules/promotions/presentation";
 import type { Selections } from "../products/options";
 import { cartIdentity, parseCart, type Cart } from "../orders/cart";
 import type { QuoteReply } from "../orders/checkout";
 import { defaultFulfillment, fulfillment as fulfillmentSchema } from "../orders/checkout";
 import { FulfillmentFields } from "../orders/fulfillment-fields";
-import { sectionControls, sectionTitle, type VisualSection } from "../appearance/layout-schema";
+import { defaultCatalogPresentation, sectionControls, sectionTitle, type VisualSection } from "../appearance/layout-schema";
 import { ArrowLeft, Clock3, GlassWater, Leaf, MapPin, MessageCircle, Minus, Package, Plus, Search, ShoppingBag, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { MenuData } from "./menu";
 import { formatPrice, unitCents, quoteCart, convertCents, itemMediaList, previewMedia, type CatalogItem, type Currency, type PublicMedia } from "./pricing";
 import "./menu-theme.css";
+import { AnnouncementPopup } from "@/modules/announcements/popup";
 
 const cartKey = "gusti-cart-v1";
 const empty = "{}";
@@ -222,7 +226,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
   }
 
   async function prepare(confirm = false) {
-    if (preview || busy || !canOrder || invalid) return;
+    if (preview || busy || !cartEnabled || invalid || confirm && !canOrder) return;
     if (!fulfillmentSchema.safeParse(fulfillment).success) { setError("Confirma la zona de entrega e indica tu dirección."); return; }
     setBusy(true);
     setError("");
@@ -281,6 +285,8 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
         <div className="item-body">
           <h3><button className="product-open" type="button" onClick={() => showDetails(item)} aria-haspopup="dialog">{item.name}</button></h3>
           {item.description && <p className="product-description">{item.description}</p>}
+          {item.offers.length > 0 && <button type="button" className="product-promotion-link" onClick={() => showDetails(item)} aria-haspopup="dialog"
+            aria-label={"Ver promoción disponible de " + item.name}>Promoción disponible</button>}
           <div className="item-footer">
             <span className="item-price">{price(unitCents(item, currency, menu.rate, menu.base, menu.money))}</span>
             {cartEnabled && item.available
@@ -305,7 +311,8 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
     id: uncategorized, name: menu.categories.length ? "Otros platillos" : "Platillos", description: "", media: null,
   }].filter(category => productsByCategory.has(category.id));
 
-  function catalog(categoryId = "", limit = Infinity, anchorFor: (id: string) => boolean = () => true) {
+  function catalog(categoryId = "", limit = Infinity, anchorFor: (id: string) => boolean = () => true,
+    presentation: Pick<VisualSection, "layout" | "autoplay" | "autoplaySeconds"> = defaultCatalogPresentation) {
     const groups = categories.filter(group => !categoryId || group.id === categoryId).flatMap(group => {
       const items = (productsByCategory.get(group.id) ?? []).filter(item => !search || searchText(
         [item.name, item.description, item.details, group.name, item.subcategory, ...(item.ingredients ?? [])].join(" "),
@@ -316,7 +323,9 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
         <h3 className="group-title">{group.name}</h3>
         {group.media && <div className="section-image"><ItemMedia media={group.media} name={group.name} /></div>}
         {group.description && <p className="muted">{group.description}</p>}
-        <div className="menu-grid">{items.map(item => card(item, anchor))}</div>
+        {presentation.layout === "carousel" ? <ProductRail label={group.name} autoplay={presentation.autoplay} seconds={presentation.autoplaySeconds}>
+          {items.map(item => card(item, anchor))}
+        </ProductRail> : <div className="menu-grid">{items.map(item => card(item, anchor))}</div>}
       </section>];
     });
     return groups.length > 0 ? groups : <p className="empty-menu" role="status">
@@ -328,9 +337,12 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
     return <div className="menu-grid">{menu.promotions.slice(0, limit).map(promotion => <article className={promotion.banner ? "menu-card promo-banner" : "menu-card"} key={promotion.id}>
       {promotion.media && <div className={"item-image" + (promotion.media.video ? " item-video" : "")}><ItemMedia media={promotion.media} name={promotion.name} /></div>}
       <div className="item-body"><h3>{promotion.name}</h3><p>{promotion.description}</p>
-        {promotion.method === "percent" && <strong>{promotion.amount}% de descuento</strong>}
+        {["percent", "multibuy", "availability"].includes(promotion.method) && <strong>{promotionTitle(promotion)}</strong>}
         {(promotion.method === "fixed" || promotion.method === "price") && <strong>{promotion.method === "fixed" ? "Descuento de " : "Precio promocional "}
-          {price(convertCents(promotion.amount, menu.base, currency, menu.rate, menu.money))}</strong>}{promotion.restrictions && <small>{promotion.restrictions}</small>}</div>
+          {price(convertCents(promotion.amount, menu.base, currency, menu.rate, menu.money))}</strong>}
+        {promotion.scopeLabel && <p>{promotion.scopeLabel}</p>}
+        {promotionConditions(promotion) && <small>{promotionConditions(promotion)}</small>}
+        {promotion.restrictions && <small>{promotion.restrictions}</small>}</div>
     </article>)}</div>;
   }
 
@@ -345,7 +357,6 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
   const selectedTab = !search && categoryButtons && activeCategories.some(category => category.id === tabCategory) ? tabCategory : "";
   const menuAnchor = visualCatalogs[0]?.id ?? "menu-digital";
   const contactAnchor = menu.visual ? menu.visual.sections.find(section => section.type === "contact")?.id : "visitanos";
-  const pastaCategory = activeCategories.find(category => searchText(category.name).includes("pasta"));
   function selectCategory(id: string) {
     setTabCategory(id);
     setQuery("");
@@ -388,15 +399,18 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
       <span>Al horno de leña</span><span aria-hidden="true">✦</span><span>Del corazón a la mesa</span><span aria-hidden="true">✦</span><span>{menu.name}</span>
     </div></>;
   }
-  function story() {
-    return <section className="restaurant-story">
-      <div className="story-photo"><Image src={menuAssets + "/pasta.webp"} alt="Pasta de Gusti Al Piatto" fill sizes="(max-width: 800px) 100vw, 50vw" className="cover-media" /></div>
+  function story(section?: VisualSection & { assets?: PublicMedia[] }) {
+    const title = section ? section.title : "Hoy se come con gusto.";
+    const asset = section?.assets?.[0] ?? { src: menuAssets + "/pasta.webp", video: false };
+    const href = section?.url || (!menu.visual || visualCatalogs.length > 0 ? "#" + menuAnchor : "");
+    return <section className="restaurant-story" id={section?.id}>
+      <div className="story-photo"><ItemMedia media={asset} name={title} /></div>
       <div className="story-copy">
-        <p className="eyebrow">Para disfrutar a tu ritmo</p>
-        <h2>Hoy se come<br /><em>con gusto.</em></h2>
-        <p>De las entradas al último bocado de postre. Encuentra lo que se te antoja hoy.</p>
-        {(!menu.visual || visualCatalogs.length > 0) && <a className="story-link" href={"#" + (pastaCategory && !categoryButtons ? pastaCategory.id : menuAnchor)} onClick={() => selectCategory(pastaCategory?.id ?? "")}>
-          {pastaCategory ? "Explorar las pastas" : "Explorar el menú"}
+        {(section?.eyebrow ?? "Para disfrutar a tu ritmo") && <p className="eyebrow">{section?.eyebrow ?? "Para disfrutar a tu ritmo"}</p>}
+        {title && <h2>{title}</h2>}
+        {(section?.description ?? "De las entradas al último bocado de postre. Encuentra lo que se te antoja hoy.") && <p>{section?.description ?? "De las entradas al último bocado de postre. Encuentra lo que se te antoja hoy."}</p>}
+        {href && (section?.button ?? "Explorar el menú") && <a className="story-link" href={href} onClick={() => { if (!section?.url) selectCategory(""); }}>
+          {section?.button ?? "Explorar el menú"}
         </a>}
       </div>
     </section>;
@@ -441,14 +455,24 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
     const firstCatalog = section.id === visualCatalogs[0]?.id;
     if (section.type === "catalog" && !catalogVisible && !firstCatalog) return null;
     if (section.type === "hero") return <div key={section.id}>{hero(title, section.description || menu.headline, section.assets[0] ?? menu.cover, section)}</div>;
-    if (section.type === "contact") return <div key={section.id}>
-      {section.id === contactAnchor && story()}
-      {contact(title, section)}
-    </div>;
+    if (section.type === "story") return <div key={section.id}>{story(section)}</div>;
+    if (section.type === "contact") return <div key={section.id}>{contact(title, section)}</div>;
     if (section.type === "footer") return <div key={section.id}>{footer(title, section)}</div>;
-    const cards = (filter: (item: CatalogItem) => boolean) => <div className="menu-grid">{items.filter(filter).slice(0, section.limit).map(item => card(item))}</div>;
+    const cards = (filter: (item: CatalogItem) => boolean) => {
+      const visible = items.filter(filter).slice(0, section.limit);
+      if (section.layout !== "carousel") return <div className="menu-grid">{visible.map(item => card(item))}</div>;
+      const groups = new Map<string, CatalogItem[]>();
+      for (const item of visible) {
+        const group = item.kind === "COMBO" ? "Paquetes" : categoryNames.get(item.categoryId ?? "") ?? "Otros platillos";
+        groups.set(group, [...groups.get(group) ?? [], item]);
+      }
+      return [...groups].map(([group, entries]) => <div key={group} className="menu-group">
+        {groups.size > 1 && <h3 className="group-title">{group}</h3>}
+        <ProductRail label={group} autoplay={section.autoplay} seconds={section.autoplaySeconds}>{entries.map(item => card(item))}</ProductRail>
+      </div>);
+    };
     const content = {
-      catalog: () => catalogVisible && catalog(selectedTab || categoryId, section.limit, id => visualCatalogs.find(candidate => !candidate.categoryId || candidate.categoryId === id)?.id === section.id),
+      catalog: () => catalogVisible && catalog(selectedTab || categoryId, section.limit, id => visualCatalogs.find(candidate => !candidate.categoryId || candidate.categoryId === id)?.id === section.id, section),
       daily: () => cards(item => item.kind === "PRODUCT" && item.available),
       featured: () => cards(item => item.featured),
       combos: () => cards(item => item.kind === "COMBO"),
@@ -484,6 +508,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
       "--restaurant-paper-accent": contrastingInk("#fffdf8", accent),
     } as CSSProperties}>
       <a className="skip-menu button" href={"#" + menuAnchor}>Saltar al menú</a>
+      {!preview && <AnnouncementPopup announcement={menu.announcement} />}
       <header className={"restaurant-header" + (style?.fixedHeader === false ? " header-static" : "")}>
         <div className="menu-container topbar">
           <a href="#inicio" className="restaurant-brand" aria-label={menu.name + ", inicio"}>
@@ -550,6 +575,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
             <div>
               {detailItem && <p className="eyebrow">{detailItem.kind === "COMBO" ? "Combo" : detailItem.categoryId ? categoryNames.get(detailItem.categoryId) : "Platillo"}</p>}
               <h2 id="product-title">{detailItem?.name}</h2>
+              {detailItem && <p className="product-heading-price">{price(unitCents(detailItem, currency, menu.rate, menu.base, menu.money))}<span>Precio base</span></p>}
             </div>
             <button type="button" className="button product-close" aria-label="Cerrar detalle" onClick={() => detailsDialog.current?.close()}><X size={20} aria-hidden="true" /></button>
           </header>
@@ -558,15 +584,13 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
             {detailItem.description && <p>{detailItem.description}</p>}
             {detailItem.details && detailItem.details !== detailItem.description && <p>{detailItem.details}</p>}
             {!!detailItem.ingredients?.length && <div><h3>Ingredientes</h3><p>{detailItem.ingredients.join(", ")}</p></div>}
-            {detailItem.nutrition && <div><h3>Información alimentaria</h3><p>{detailItem.nutrition}</p></div>}
             {detailItem.components.length > 0 && <div><h3>Incluye</h3><ul>{detailItem.components.map(component =>
               <li key={component.id}>{component.quantity} × {component.name}</li>)}</ul></div>}
-            {detailItem.offers.some(offer => offer.method !== "notice") && <p>{detailItem.offers.filter(offer => offer.method !== "notice").map(offer => offer.name).join(" · ")}</p>}
-            <p className="item-price">{price(unitCents(detailItem, currency, menu.rate, menu.base, menu.money))}</p>
+            <ItemPromotions offers={detailItem.offers} amount={amount => price(convertCents(amount, menu.base, currency, menu.rate, menu.money))} />
             {detailItem.groups.length > 0
               ? <ItemOptions key={detailItem.id} item={detailItem} currency={currency} base={menu.base} rate={menu.rate} money={menu.money}
                 disabled={!cartEnabled || !detailItem.available} onAdd={picks => add(detailItem, picks)} />
-              : cartEnabled && detailItem.available && <button className="button primary" type="button" onClick={() => add(detailItem)}><Plus size={17} aria-hidden="true" /> Agregar al carrito</button>}
+              : cartEnabled && detailItem.available && <div className="product-submit-bar"><button className="button primary" type="button" onClick={() => add(detailItem)}><Plus size={17} aria-hidden="true" /> Agregar al carrito</button></div>}
             {!detailItem.available && <p className="muted">Este platillo no está disponible para agregar al carrito.</p>}
             {!cartEnabled && <p className="muted">El carrito está desactivado. Puedes consultar las variantes del platillo.</p>}
             {detailNotice && <p className="form-error" role="alert">{detailNotice}</p>}
@@ -589,7 +613,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
             {invalid && <p role="alert" className="form-error">Algunos artículos o complementos ya no están disponibles. Actualiza la selección.</p>}
             {current ? <>
               <ValidatedSummary summary={current.summary} thumbnail={cartThumbnail} />
-              <p>{opened ? (menu.contact.confirmationText || "Tu solicitud está preparada para que la envíes por WhatsApp.") : "Se abrirá WhatsApp con tu pedido preparado. Revisa el mensaje y presiona Enviar para compartirlo con el restaurante."}</p>
+              <p>{current.submissionError || (opened ? (menu.contact.confirmationText || "Tu solicitud está preparada para que la envíes por WhatsApp.") : "Se abrirá WhatsApp con tu pedido preparado. Revisa el mensaje y presiona Enviar para compartirlo con el restaurante.")}</p>
               {opened && <p role="status">La recepción se confirma directamente con el restaurante en WhatsApp.</p>}
             </> : <>
               <FulfillmentFields value={fulfillment} onChange={value => { setFulfillment(value); setReview(null); setOpened(false); setError(""); }} settings={menu.contact} disabled={busy} />
@@ -598,6 +622,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
                 <div className="cart-item-copy"><strong>{item?.name ?? "Artículo no disponible"}</strong>
                   {!quote && <span>No disponible</span>}
                   {quote?.labels.map(label => <small key={label}>{label}</small>)}
+                  {!!quote?.discount && <small className="cart-promotion-saving">{quote.offers.join(" · ")} · Ahorras {price(quote.discount)}</small>}
                   <label>Nota del platillo<input value={line.note} maxLength={160} disabled={busy}
                     onChange={event => store({ ...cart, [key]: { ...line, note: event.target.value } })} /></label>
                   {item?.available && item.groups.length > 0 && <button type="button" className="button small" disabled={busy} onClick={() => setEditing(editing === key ? "" : key)}>Editar variantes y complementos</button>}
@@ -622,13 +647,13 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
             {current ? <>
               {current.url && canOrder && !invalid ? <a className="button primary" href={current.url} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)}>
                 <MessageCircle size={19} aria-hidden="true" />{menu.contact.actionText || style?.orderButton || "Abrir WhatsApp"}
-              </a> : <button className="button primary" type="button" disabled={busy || !canOrder || invalid} onClick={() => void prepare(true)}>
+              </a> : <button className="button primary" type="button" disabled={busy || !canOrder || invalid || !!current.submissionError} onClick={() => void prepare(true)}>
                 {busy ? "Validando…" : "Generar pedido"}
               </button>}
               <button className="button" type="button" disabled={busy} onClick={() => { setReview(null); setOpened(false); setError(""); }}>Volver al carrito</button>
             </> : <>
               {!invalid && <p className="cart-total"><span>Total estimado</span><span>{price(total)}</span></p>}
-              <button className="button primary" type="button" onClick={() => void prepare()} disabled={busy || !canOrder || invalid || preview}>{busy ? "Validando…" : "Revisar solicitud"}</button>
+              <button className="button primary" type="button" onClick={() => void prepare()} disabled={busy || !cartEnabled || invalid || preview}>{busy ? "Validando…" : "Revisar solicitud"}</button>
               <button className="button" type="button" disabled={busy} onClick={() => clearDialog.current?.showModal()}>Vaciar carrito</button>
             </>}
           </div>}

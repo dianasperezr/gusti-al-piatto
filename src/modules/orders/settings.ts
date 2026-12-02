@@ -25,6 +25,11 @@ export const orderSettings = {
 
 export type OrderSettings = z.output<z.ZodObject<typeof orderSettings>>;
 
+export function submissionError(settings: Pick<OrderSettings, "ordering" | "whatsapp" | "outsideText">, open: boolean) {
+  if (!settings.ordering || !settings.whatsapp) return "El envío de pedidos por WhatsApp está desactivado por el momento.";
+  return open ? null : settings.outsideText || closedText;
+}
+
 export function normalizeNumber(input: string, countryCode: string) {
   const raw = input.trim();
   const country = countryCode.trim().replace(/^\+/, "");

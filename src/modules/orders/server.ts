@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { getMenu } from "@/modules/catalog/menu";
 import { quoteCart } from "@/modules/catalog/pricing";
-import { closedText } from "./settings";
+import { submissionError } from "./settings";
 import { whatsappMessage, type OrderInput, type OrderLine, type QuoteReply } from "./checkout";
 
 const reply = (data: object, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -13,10 +13,11 @@ export async function checkout(input: OrderInput) {
   const { contact, money } = menu;
   const { currency, lines, confirmation } = input;
   if (!money.enabled.includes(currency)) return reply({ error: "La moneda seleccionada ya no está habilitada." }, 409);
-  if (!contact.cartEnabled || menu.visual?.style.cartVisible === false || !contact.ordering || !contact.whatsapp) {
-    return reply({ error: "Las solicitudes por WhatsApp están desactivadas." }, 409);
+  if (!contact.cartEnabled || menu.visual?.style.cartVisible === false) {
+    return reply({ error: "El carrito está desactivado." }, 409);
   }
-  if (!menu.orderOpen) return reply({ error: contact.outsideText || closedText }, 409);
+  const blocked = submissionError(contact, menu.orderOpen);
+  if (confirmation && blocked) return reply({ error: blocked }, 409);
   if (input.fulfillment.mode === "delivery" && !contact.deliveryEnabled) return reply({ error: "Los pedidos a domicilio ya no están disponibles. Elige un pedido en restaurante." }, 409);
   const active = new Map(menu.items.filter(item => item.available).map(item => [item.id, item]));
   const entries = lines.map(line => ({ ...line, item: active.get(line.id) }));
@@ -48,7 +49,7 @@ export async function checkout(input: OrderInput) {
     const summary = { ...totals, reference: "ORD-" + id.replaceAll("-", "").slice(0, 16).toUpperCase() };
     const message = whatsappMessage(summary, contact.introduction);
     const fingerprint = createHash("sha256").update(JSON.stringify([id, summary, contact.whatsapp, message])).digest("hex");
-    const result: QuoteReply = { id, fingerprint, summary };
+    const result: QuoteReply = { id, fingerprint, summary, ...(blocked ? { submissionError: blocked } : {}) };
     return { result, message };
   }
   const { result, message } = version(confirmation?.id ?? randomUUID());

@@ -5,6 +5,7 @@ import { mediaUsed } from "@/modules/appearance/layout-schema";
 import { db } from "@/lib/db";
 import { currentUser } from "@/modules/auth/session";
 import { storage } from "@/modules/media/files";
+import { variantImageInUse } from "@/modules/media/variant-images";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -19,6 +20,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     where: { kind: "DESIGN", published: true, options: { path: ["logoId"], equals: id } },
     select: { id: true },
   });
+  if (!publicFile) {
+    publicFile = await variantImageInUse(db(), id, true);
+  }
   if (!publicFile) {
     const visual = await getVisual();
     publicFile = Boolean(visual && mediaUsed({ ...visual, sections: visual.sections.filter(section => !section.hidden) }).includes(id));

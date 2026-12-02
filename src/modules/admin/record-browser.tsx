@@ -12,12 +12,14 @@ import { manageContent } from "./content-actions";
 import type { CategoryOption } from "./category-options";
 import { LiveFilters } from "./live-filters";
 import { categoryTree } from "./category-tree";
+import { ProductPrice } from "./product-price";
 import "./record-browser.css";
 
 type RecordRow = {
   id: string; name: string; meta: string; type?: string; categoryId?: string | null;
   published: boolean; active: boolean; featured: boolean; archived: boolean; mediaId: string | null;
   mediaIsVideo: boolean; mediaHasPreview: boolean;
+  priceCents?: number; variants?: string[];
 };
 const views = { list: ["Lista", List], grid: ["Cuadrícula", LayoutGrid], wide: ["Ancho completo", Maximize2] } as const;
 type View = keyof typeof views;
@@ -51,26 +53,33 @@ function CatalogRow({ record, path, current, cards, pending, selected, onSelect,
     record.featured ? ["unfeature", "Quitar destacado"] : ["feature", "Destacar"],
   ];
   return <div className={cards ? "record-tile" : "record-row"} ref={setNodeRef} role={cards ? "listitem" : "row"}
-    style={{ transform: CSS.Transform.toString(transform), transition }} data-dragging={isDragging} data-child={tree && !!record.categoryId}>
+    style={{ transform: CSS.Transform.toString(transform), transition }} data-dragging={isDragging} data-selected={selected} data-product={record.priceCents !== undefined} data-child={tree && !!record.categoryId}>
     <div role={cards ? undefined : "cell"} className="record-pick">
       <button type="button" className="record-grip drag-handle" ref={setActivatorNodeRef} {...attributes} {...listeners}
         aria-label={"Reordenar " + record.name} disabled={pending || (!tree && !up && !down)}><GripVertical size={16} /></button>
       <input type="checkbox" aria-label={"Seleccionar " + record.name} disabled={pending}
         checked={selected} onChange={event => onSelect(event.target.checked)} />
     </div>
-    <div role={cards ? undefined : "cell"}>
+    <div role={cards ? undefined : "cell"} className="record-identity">
       <Link className="record-link" href={path + record.id} scroll={false} aria-current={current === record.id ? "page" : undefined}>
         <span className="record-thumb" aria-hidden="true">
           {record.mediaId && record.mediaHasPreview ? <Image src={"/media/" + record.mediaId + "?thumbnail=1"} alt="" fill sizes="96px" unoptimized /> : <ThumbnailIcon size={19} />}
         </span>
-        <span className="record-name"><strong>{record.name}</strong>{record.meta && <small>{record.meta}</small>}</span>
+        <span className="record-name"><strong>{record.name}</strong>{record.meta && <small>{record.meta}</small>}
+          {record.priceCents !== undefined && <span className="record-variant-summary">{record.variants?.length
+            ? <><SlidersHorizontal size={13} aria-hidden="true" />{record.variants.join(" · ")}</> : "Sin variantes"}</span>}
+        </span>
       </Link>
     </div>
     <div role={cards ? undefined : "cell"} className="record-type">
-      {record.type && <Link className="button small" href={path + record.id} scroll={false}><SlidersHorizontal size={15} aria-hidden="true" />{record.type}</Link>}
+      {record.priceCents !== undefined ? <span className="record-category-label">{record.type || "Sin categoría"}</span>
+        : record.type && <Link className="button small" href={path + record.id} scroll={false}><SlidersHorizontal size={15} aria-hidden="true" />{record.type}</Link>}
       {tree && !record.categoryId && !record.archived && <CategoryDrop id={record.id} name="Soltar aquí como subcategoría" />}
     </div>
-    <div role={cards ? undefined : "cell"}>
+    {record.priceCents !== undefined && <div role={cards ? undefined : "cell"} className="record-price-cell">
+      <ProductPrice id={record.id} name={record.name} priceCents={record.priceCents} disabled={pending || record.archived} />
+    </div>}
+    <div role={cards ? undefined : "cell"} className="record-state-cell">
       <details className="record-status-menu" name="estado-registro">
         <summary className="status" data-published={published} aria-label={`Estado de ${record.name}: ${status}`}>
           <StatusIcon size={14} aria-hidden="true" />{status}
@@ -158,12 +167,12 @@ export function RecordBrowser({ section, records, current, categories, filters, 
     perform("order", arrayMove(order, index, to));
   }
 
-  return <section className="panel record-list record-library" aria-busy={pending}>
+  return <section className={"panel record-list record-library" + (section === "platillos" ? " product-library" : "")} aria-busy={pending}>
     <div className="panel-heading"><h2>Registros</h2><Link className="button primary" scroll={false}
       href={newPath + (params.size ? "&" : "?") + "nuevo=1"}><Plus size={17} aria-hidden="true" />Agregar nuevo registro</Link></div>
     {section === "platillos" && <nav className="catalog-category-tabs" aria-label="Filtrar platillos por categoría">
       <Link className="button small" href={categoryHref("")} aria-current={!category ? "page" : undefined} scroll={false}>Todos</Link>
-      {categoryTree(categories).map(item => <Link key={item.id} className="button small" href={categoryHref(item.id)} scroll={false}
+      {categories.filter(item => !item.categoryId).map(item => <Link key={item.id} className="button small" href={categoryHref(item.id)} scroll={false}
         aria-current={category === item.id ? "page" : undefined}>{item.categoryId ? "↳ " : ""}{item.name}</Link>)}
     </nav>}
     <LiveFilters path={path} filters={filters} categories={categories} typeChoices={typeChoices} products={section === "platillos"} />
@@ -220,7 +229,7 @@ export function RecordBrowser({ section, records, current, categories, filters, 
         {tree && <><p className="muted">Arrastra desde el asa para ordenar. Suelta en «como subcategoría» para anidar, o en «Categorías principales» para sacar una subcategoría. También puedes usar el selector de ubicación.</p><CategoryDrop name="Categorías principales · suelta aquí para sacar de una categoría" /></>}
         <div className={"record-catalog " + (cards ? "record-cards record-view-" + view : "record-table")} role={cards ? "list" : "table"} aria-label="Registros del módulo">
           {!cards && <div className="record-row record-head" role="row">
-            <span role="columnheader" aria-label="Selección" /><span role="columnheader">Nombre</span><span role="columnheader">Tipo</span><span role="columnheader">Estado</span><span role="columnheader">Acciones</span>
+            <span role="columnheader" aria-label="Selección" /><span role="columnheader">{section === "platillos" ? "Platillo" : "Nombre"}</span><span role="columnheader">{section === "platillos" ? "Categoría" : "Tipo"}</span>{section === "platillos" && <span role="columnheader">Precio</span>}<span role="columnheader">Estado</span><span role="columnheader">Acciones</span>
           </div>}
           <SortableContext items={shown.map(record => record.id)} strategy={rectSortingStrategy}>
             {shown.map(record => {

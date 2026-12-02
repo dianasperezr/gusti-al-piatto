@@ -61,6 +61,8 @@ Conecta una cuenta desde el panel, publica una plantilla, envía el PDF y consul
 
 ## Verificación
 
+En **Diseño del menú**, el bloque **Hoy se come con gusto** permite editar el texto superior, título, descripción, fotografía y botón de la sección situada antes de contacto. Puedes arrastrarlo, ocultarlo o eliminarlo. Guarda el borrador para revisar la vista previa y publica el diseño para mostrarlo a los clientes. Sin una fotografía seleccionada conserva la pasta original; sin URL personalizada, el botón abre el menú.
+
 ```bash
 pnpm db:validate
 pnpm lint --max-warnings 0
@@ -74,10 +76,44 @@ Con PostgreSQL local disponible, `node scripts/check-catalog-db.mjs` verifica lo
 
 Consulta [las directivas](directivas/directivas.md), [las decisiones técnicas](docs/decisiones-tecnicas.md) y [el roadmap](directivas/roadmap.md) antes de cambiar la arquitectura o el despliegue.
 
+## Avisos emergentes programados
+
+En **Operación → Avisos emergentes** (`/admin/avisos`), crea un registro, selecciona o arrastra una imagen o un video desde la biblioteca y marca **Activar aviso durante su programación**. Usa **Vista previa del pop-up** para revisarlo antes de guardar. Sin activar la casilla se conserva como borrador.
+
+Las fechas y horas usan la zona del restaurante configurada en **Pedidos y WhatsApp**. Puedes establecer inicio y fin, días de la semana y una franja horaria diaria. Los campos vacíos no restringen la disponibilidad; una franja como 22:00–02:00 continúa al día siguiente. El inicio se incluye y el fin deja de mostrar el aviso. Si coinciden varios, se muestra el de mayor prioridad; en un empate se respeta el orden del listado.
+
+El aviso se abre al cargar el menú público, ocupa toda la pantalla en móvil y conserva la imagen o video completo sin recortar. Se recomienda formato vertical 9:16. El video intenta reproducirse automáticamente sin sonido y ofrece controles; si el navegador impide la reproducción automática, aparece **Reproducir video**. Puede cerrarse con la X, Escape o **Continuar al menú**. Una actualización interna del catálogo no lo vuelve a abrir; una recarga completa vuelve a evaluar la programación. La vista previa del diseño no abre avisos automáticamente.
+
+La migración `20261202010000_scheduled_announcements` agrega el tipo de contenido de avisos. Ejecuta `pnpm db:deploy` y regenera el cliente Prisma antes de iniciar la versión actualizada; Compose ya realiza estos pasos durante su compilación y arranque.
+
+## Promociones y platillos por días
+
+En **Promociones**, el formulario ofrece **Porcentaje de descuento**, **2×1**, **3×2**, **Disponibilidad de platillos por días** y avisos informativos. Marca **Activar promoción durante su programación** para habilitarla. Las promociones existentes de importe fijo o precio por grupo mantienen su configuración.
+
+Elige categorías, subcategorías o platillos en **Incluir**. Una categoría incluye a sus subcategorías; **Excluir** tiene precedencia, por ejemplo para ofrecer 3×2 en Pizzas excepto Clásicas. La búsqueda filtra la selección al escribir. La programación comparte el control de fechas, días y horas de los avisos, con la zona horaria del restaurante; desmarcar **Activar programación** retira todas las restricciones temporales.
+
+Ejemplos de configuración:
+
+| Día | Beneficio | Incluir | Excluir |
+| --- | --- | --- | --- |
+| Lunes | 10% | Pizzas clásicas | — |
+| Martes | 2×1 | Limonadas | — |
+| Miércoles | 2×1 | Pizzas clásicas | — |
+| Miércoles | 3×2 | Pizzas | Pizzas clásicas |
+| Jueves | 2×1 | Pastas clásicas | — |
+| Jueves | Porcentaje elegido | Pastas italianas | — |
+| Viernes, sábado y domingo | Disponibilidad por días | Lasaña | — |
+
+El 2×1 y el 3×2 reúnen unidades del mismo platillo, aunque tengan variantes distintas; no mezclan platillos diferentes. Se cobran a precio regular las unidades sobrantes y todos los adicionales. El porcentaje se aplica al precio base. Las promociones nuevas no se acumulan: entre las de igual prioridad interna gana el mayor descuento para la cantidad elegida. Las prioridades y la acumulación de registros anteriores se conservan, pero la prioridad ya no se pide en el formulario.
+
+Un platillo con promoción vigente muestra **Promoción disponible**; pulsarla abre el detalle con el beneficio, alcance y condiciones. El carrito muestra el ahorro y el servidor vuelve a calcularlo al revisar y confirmar.
+
+**Mostrar estos platillos solo mientras esta promoción esté vigente** permite ocultarlos fuera de sus fechas/días/horas o al desactivar o pasar a borrador la promoción. Requiere una selección específica y se activa automáticamente en el tipo **Disponibilidad de platillos por días**. Si hay varias reglas de visibilidad para el mismo platillo basta con que una esté vigente. Archivar/eliminar la regla, o desmarcar esa opción en otro tipo de promoción, retira esa restricción. Las promociones normales que no tienen esta casilla dejan el platillo visible a precio regular. Los artículos ocultos no pueden confirmarse desde un carrito antiguo.
+
 ## Rendimiento y controles de seguridad
 
 - El menú usa la caché de datos de Next.js para el catálogo publicado, con invalidación al guardar, publicar, sincronizar o cambiar archivos. La disponibilidad se evalúa a la hora de cada respuesta. La confirmación del pedido vuelve a consultar PostgreSQL y valida cantidades, variantes e importes.
-- Las imágenes subidas se normalizan a WebP y la mayoría se carga de forma diferida. Los videos muestran una portada y descargan el archivo al pulsar Reproducir.
+- Las imágenes subidas se normalizan a WebP y la mayoría se carga de forma diferida. Los videos del catálogo muestran una portada y descargan el archivo al pulsar Reproducir; el video de un aviso descarga y comienza a reproducirse cuando se abre su ventana.
 - El panel pagina catálogo, multimedia, cuentas, auditoría e historial de solicitudes. Los filtros de catálogo buscan en toda la base. Los editores cargan solo los archivos ya asociados y buscan otros archivos cuando lo solicitas.
 - El pedido acepta JSON del mismo origen con un máximo de 32 KiB. El límite es de 180 solicitudes por minuto por proceso. Puedes habilitar 30 por minuto por cliente con `ORDER_TRUST_PROXY=true` solo si el proxy sobrescribe `X-Real-IP` y la aplicación solo recibe tráfico a través de ese proxy. En varias réplicas aplica además un límite compartido en el proxy.
 - Las sesiones administrativas usan cookies HttpOnly y tokens guardados como hashes. El inicio de sesión limita intentos en PostgreSQL. Las exportaciones y operaciones de Sheets tienen límites propios. Sheets conserva la autorización de administrador y rechaza otra sincronización mientras una está en curso.
@@ -110,13 +146,20 @@ La semilla es idempotente. Incluye una categoría, un platillo con variantes y c
 - En un platillo, el desplegable de categoría muestra las subcategorías debajo de su categoría padre y el identificador de URL se genera al guardar.
 - En **Variantes y complementos**, pulsa **Agregar variante** o **Editar** para abrir el subpanel. Usa mínimo 0 para un grupo opcional. **Guardar variante** la aplica al formulario del platillo. Usa **Guardar borrador** para guardar un platillo nuevo sin publicarlo.
 - Captura el precio y los importes adicionales del platillo en MXN. Puedes entrar a **Monedas y precios** para ajustar la conversión visible en USD.
+- El registro de platillos reúne ID de Sheets, nombre y precio, categoría y estado en recuadros compactos. Debajo aparecen descripciones, ingredientes, variantes, multimedia y disponibilidad para el carrito. La información alimentaria deja de mostrarse.
+- Cada opción de variante admite una fotografía opcional desde la biblioteca. Aparece junto al selector del cliente y conserva su adicional. Guarda la variante y después el platillo para publicar los cambios.
+- Los filtros del listado administrativo muestran solo categorías principales; la columna **Tipo** indica la categoría y subcategoría del platillo.
+- En móvil, el menú utiliza filas compactas con fotografía, nombre, precio y acción de carrito, tonos crema y categorías en burbujas desplazables horizontalmente.
+- El listado y la cuadrícula de platillos muestran el precio base en MXN y sus variantes junto al nombre. Pulsa el importe con el lápiz para editarlo y **Guardar** para confirmar sin abrir el formulario completo. Las filas separan platillo, categoría, precio, estado y acciones; en pantallas estrechas se reorganizan en bloques.
 - En **Horarios**, elige horario general, horario de menú o cierre. Selecciona días en la semana o una fecha específica. Para un feriado elige **Cierre o feriado**, marca **Todo el día** y publica la regla. Para un turno como desayuno puedes elegir **Horario de menú** y asignarlo a las categorías o platillos correspondientes. En reglas simultáneas de menú gana la de mayor prioridad que esté dentro de horario.
-- En **Promociones**, un precio fijo por grupo se aplica a cada grupo completo de la cantidad indicada. Una promoción de dos unidades a 199 pesos usa 2 como mínimo y 19900 como importe. Los complementos se cobran aparte. La promoción de mayor prioridad se aplica primero y la acumulación requiere que las promociones involucradas la permitan.
+- En **Promociones**, selecciona directamente porcentaje, 2×1, 3×2 o disponibilidad por días, con alcance y exclusiones. Los complementos se cobran aparte. Las promociones anteriores de precio fijo por grupo siguen respetando su cantidad y precio guardados.
 - Los **paquetes** admiten precio fijo o calculado a partir de sus componentes y cantidades. Publica una plantilla de paquetes o promociones para descargar un PDF/PNG o enviar el PDF a Canva.
 - En **Multimedia**, sube imágenes o videos MP4, MOV y WebM. El medio principal aparece primero en el carrusel del platillo, seguido de la galería en el orden elegido. Los límites se ajustan con `MEDIA_MAX_MB` y `MEDIA_VIDEO_MAX_SECONDS`. Los recortes usan porcentajes sobre la imagen orientada.
 - En los editores, **Seleccionar archivo** abre la biblioteca con miniaturas y búsqueda. Una carga desde esa ventana queda seleccionada en el editor. Guarda el platillo o el diseño para aplicar la selección.
 - **Fotos y videos** reúne portada y galería en una sola lista para platillos, categorías, paquetes, promociones y plantillas. El primer archivo es la portada; arrastra los archivos o usa las flechas para ordenarlos. La biblioteca admite soltar uno o varios archivos dentro de su ventana y muestra los errores de cada carga. El logotipo de las plantillas mantiene su selector propio.
 - Las tarjetas del menú muestran únicamente la portada estática (o la miniatura si la portada es un video). La galería y la reproducción de videos están en el detalle del platillo o paquete.
+- El detalle presenta la galería a todo el ancho disponible en un marco 16:9, con la imagen completa sin recorte ni deformación. Las imágenes con otra proporción dejan márgenes dentro del marco.
+- El detalle móvil se abre como un panel inferior con nombre, precio base y cierre accesibles al desplazarse. Las variantes con fotos se presentan en dos columnas; las opciones sin fotos usan filas. La barra de agregar indica las selecciones obligatorias pendientes y permanece accesible durante la elección.
 - Puedes seleccionar o arrastrar varios archivos a la cola multimedia. La clasificación se aplica a la cola y cada archivo muestra su resultado. Para adjuntar una portada o aplicar un recorte, usa **Subir un archivo con recorte o portada**.
 - La nueva hoja de Sheets usa las columnas A a K, con precio en moneda base e identificador externo. El UUID sigue siendo la clave de sincronización. Al migrar una hoja anterior, envía el catálogo para actualizar los encabezados y verifica la pestaña antes de volver a importar.
 
@@ -129,6 +172,10 @@ Docker instala FFmpeg y FFprobe. En ejecución local, coloca las dos herramienta
 En **Exportaciones**, crea o edita una plantilla y elige su contenido, formato y colores. Escribe un titular, por ejemplo «Menú del día», y selecciona el logotipo y su posición. Publica la plantilla y descarga el PDF o el PNG. La cuadrícula usa las fotografías asociadas, agrupa los platillos por categoría y repite el encabezado al paginar. Canva importa el mismo PDF.
 
 ## Constructor visual y monedas
+
+El catálogo inicial muestra una fila horizontal de platillos por categoría, con la foto ampliada hasta los bordes de cada tarjeta. No necesita publicar un diseño para usar el carrusel. Puedes deslizar con el dedo o el panel táctil, arrastrar con el ratón o usar las flechas y el teclado. La fila conserva las variantes, los precios y la leyenda de promoción.
+
+En **Diseño del sitio → Categorías y platillos → Presentación**, elige **Carrusel horizontal** o vuelve a **Cuadrícula**, **Lista** o **Ancho completo**. Las secciones de destacados, menú del día y paquetes también admiten carrusel. **Avanzar automáticamente** permite elegir de 3 a 20 segundos entre avances; está desactivado inicialmente. El avance se pausa al interactuar, respeta la preferencia de reducir movimiento y se detiene mientras el carrusel no está visible, la pestaña está oculta o hay una ventana abierta. Los diseños guardados conservan su presentación elegida. Guarda el borrador para probarlo y pulsa **Publicar diseño** para aplicarlo al menú público.
 
 En **Diseño del menú** o **Constructor de secciones**, agrega secciones y configura sus propiedades. Los campos dependen del tipo de sección. Para los bloques que muestran varios elementos, elige **Cuadrícula**, **Lista** o **Ancho completo**. Arrastra desde el asa para cambiar el orden. Con teclado, enfoca el asa, pulsa espacio, usa las flechas y pulsa espacio de nuevo. **Guardar y ver vista previa** abre el borrador en la sección seleccionada en un marco de escritorio o móvil. **Publicar diseño** reemplaza el diseño público con esa versión. Los cambios de contacto, disponibilidad y moneda se gestionan en sus paneles y se reflejan en el diseño publicado.
 
@@ -147,6 +194,8 @@ En **Pedidos y WhatsApp**, configura el número internacional completo, los text
 El carrito comienza con **Pedido en restaurante**, para recoger o para una mesa con referencia opcional. Activa **Ofrecer pedidos a domicilio** para mostrar la alternativa de entrega; carga la imagen de la zona y escribe sus condiciones en el mismo panel. Al elegir domicilio se abre esa información y el cliente confirma que está dentro de la zona antes de escribir su dirección. Es una confirmación del cliente, sin cálculo geográfico de cobertura ni tarifa de envío. El tipo de pedido, la mesa o la dirección aparecen en el resumen y en WhatsApp. El historial conserva el tipo de servicio y omite la dirección, igual que el nombre del cliente.
 
 El servidor valida el resumen y genera un enlace que incluye artículos, cantidades, notas y el total de la cuenta. Si cambia un importe, vuelve a revisar el resumen actualizado. El cliente revisa y envía el mensaje dentro de WhatsApp o WhatsApp Web. [Documentación oficial de Click to Chat](https://faq.whatsapp.com/5913398998672934).
+
+**Revisar solicitud** calcula el resumen aunque el envío por WhatsApp esté desactivado o fuera de horario, siempre que el carrito esté habilitado y los artículos estén disponibles. En ese caso muestra el motivo que impide confirmar. **Generar pedido** exige las solicitudes habilitadas, un número configurado y estar dentro del horario permitido. La revisión no genera enlaces ni guarda solicitudes en el historial.
 
 Al activar el historial se guardan los importes, el tipo de cambio, los artículos y sus notas. El nombre opcional se incluye en el mensaje de WhatsApp. El historial distingue entre enlace generado y referencia cancelada localmente. La cancelación local afecta al registro administrativo. Los mensajes compartidos se gestionan en WhatsApp.
 

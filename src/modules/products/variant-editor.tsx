@@ -5,17 +5,20 @@ import { useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFieldArray, useForm } from "react-hook-form";
 import { EditorDialog } from "@/modules/admin/record-editor-dialog";
+import { MediaPicker, type MediaOption } from "@/modules/media/picker";
 import { parseGroupFields, type OptionGroup } from "./options";
 
-type VariantFields = { name: string; min: number; max: number; choices: { name: string; amount: string }[] };
+type VariantFields = { name: string; min: number; max: number; choices: { name: string; amount: string; mediaId: string }[] };
 const presets = ["Tamaño", "Presentación", "Masa", "Término", "Salsa", "Complementos", "Extras"];
-const newChoice = { name: "", amount: "0" };
+const newChoice = { name: "", amount: "0", mediaId: "" };
 
 function fieldsFor(group: OptionGroup): VariantFields {
-  return { ...group, choices: group.choices.map(({ name, cents }) => ({ name, amount: (cents / 100).toFixed(2) })) };
+  return { ...group, choices: group.choices.map(({ name, cents, mediaId }) => ({ name, amount: (cents / 100).toFixed(2), mediaId: mediaId ?? "" })) };
 }
 
-function VariantDialog({ initial, product, onClose, onSave, onRemove }: {
+function VariantDialog({ initial, product, media, onMedia, onClose, onSave, onRemove }: {
+  media: MediaOption[];
+  onMedia: (assets: MediaOption[]) => void;
   initial?: OptionGroup;
   product: string;
   onClose: () => void;
@@ -50,6 +53,11 @@ function VariantDialog({ initial, product, onClose, onSave, onRemove }: {
         <label>Opción {row + 1}<input required maxLength={120} placeholder="Ej. Individual" {...form.register(`choices.${row}.name`)} /></label>
         <label>Adicional (MXN)<input required type="number" min={0} max={1_000_000} step="0.01" {...form.register(`choices.${row}.amount`)} /></label>
         <button className="button small" type="button" aria-label={`Quitar opción ${row + 1}`} disabled={fields.length === 1} onClick={() => remove(row)}><Trash2 size={16} aria-hidden="true" /></button>
+        <div className="variant-photo-picker"><MediaPicker label={`Fotografía de la opción ${row + 1} (opcional)`} images initial={media}
+          selected={choice.mediaId ? [choice.mediaId] : []} onChange={(ids, assets) => {
+            form.setValue(`choices.${row}.mediaId`, ids[0] ?? "", { shouldDirty: true });
+            onMedia(assets);
+          }} /></div>
       </li>)}</ul>
       <div className="variant-actions">
         <button className="button small" type="button" disabled={fields.length === 30} onClick={() => append(newChoice, { shouldFocus: false })}>
@@ -66,7 +74,8 @@ function VariantDialog({ initial, product, onClose, onSave, onRemove }: {
   </EditorDialog>;
 }
 
-export function VariantEditor({ initial }: { initial: OptionGroup[] }) {
+export function VariantEditor({ initial, media = [] }: { initial: OptionGroup[]; media?: MediaOption[] }) {
+  const [knownMedia, setKnownMedia] = useState(media);
   const [groups, setGroups] = useState(initial);
   const [editing, setEditing] = useState<{ index: number; product: string } | null>(null);
   const formFields = groups.map(fieldsFor);
@@ -88,7 +97,8 @@ export function VariantEditor({ initial }: { initial: OptionGroup[] }) {
     <button className="button" type="button" aria-haspopup="dialog" disabled={groups.length === 12} onClick={event => open(event.currentTarget, groups.length)}>
       <Plus size={18} aria-hidden="true" /> Agregar variante
     </button>
-    {editing && createPortal(<VariantDialog initial={groups[editing.index]} product={editing.product} onClose={() => setEditing(null)}
+    {editing && createPortal(<VariantDialog initial={groups[editing.index]} product={editing.product} media={knownMedia}
+      onMedia={assets => setKnownMedia(previous => [...new Map([...previous, ...assets].map(asset => [asset.id, asset])).values()])} onClose={() => setEditing(null)}
       onSave={values => {
         const next = [...formFields];
         next[editing.index] = values;

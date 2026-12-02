@@ -4,9 +4,24 @@ import { isRestaurantOpen } from "../src/modules/catalog/hours.ts";
 import { inWindow, evaluateRules } from "../src/modules/hours/rules.ts";
 import { unitCents, quoteCart } from "../src/modules/catalog/pricing.ts";
 import { applyOffers } from "../src/modules/promotions/rules.ts";
-import { parseGroupFields } from "../src/modules/products/options.ts";
+import { parseGroupFields, mapOptionAmounts, variantMediaIds } from "../src/modules/products/options.ts";
 import { productStatus, productStatuses, statusFor } from "../src/modules/admin/product-status.ts";
 import { categoryTree, validateCategoryMove } from "../src/modules/admin/category-tree.ts";
+
+test("las fotografías de variantes sobreviven a edición y conversión, y rechazan referencias inválidas", () => {
+  const mediaId = "58c4e858-06d8-4674-9979-69b4eca168ba";
+  const fields = [{ name: "Tamaño", min: 1, max: 1, choices: [
+    { name: "Chica", amount: "0", mediaId }, { name: "Grande", amount: "20.50", mediaId: "" },
+  ] }];
+  const groups = parseGroupFields(JSON.stringify(fields));
+  const converted = mapOptionAmounts(groups, amount => amount * 2);
+  assert.equal(converted[0].choices[0].mediaId, mediaId);
+  assert.equal(converted[0].choices[1].cents, 4100);
+  assert.equal(converted[0].choices[1].mediaId, undefined);
+  assert.deepEqual(variantMediaIds(groups), [mediaId]);
+  fields[0].choices[0].mediaId = "https://example.com/file.png";
+  assert.throws(() => parseGroupFields(JSON.stringify(fields)));
+});
 
 test("un turno nocturno de lunes sigue abierto hasta la hora final del martes", () => {
   const shift = [{ day: 1, opens: "19:00", closes: "01:30" }];

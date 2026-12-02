@@ -34,7 +34,7 @@ export function LiveFilters({ path, filters, categories, typeChoices, products }
       <option value="active">Activos</option><option value="inactive">Inactivos</option><option value="featured">Destacados</option><option value="archive">Archivados</option>
     </select></label>
     {products && <label>Categoría<select name="categoria" defaultValue={filters.categoria}>
-      <option value="">Todas</option><CategoryOptions categories={categories} />
+      <option value="">Todas</option><CategoryOptions categories={categories.filter(category => !category.categoryId)} />
     </select></label>}
     {typeChoices.length > 0 && <label>Tipo<select name="tipo" defaultValue={filters.tipo}>
       <option value="">Todos</option>{typeChoices.map(([value, title]) => <option value={value} key={value}>{title}</option>)}

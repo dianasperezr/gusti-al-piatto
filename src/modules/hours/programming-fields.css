@@ -1,0 +1,6 @@
+.action-form .programming-fields { display: grid; gap: .8rem; }
+.action-form .programming-controls { display: grid; gap: .8rem; border: 0; padding: 0; margin: 0; min-width: 0; }
+.action-form .programming-controls[hidden] { display: none; }
+.programming-days { display: flex; flex-wrap: wrap; gap: .55rem; }
+.programming-days .check { border: 1px solid #d8ddd4; border-radius: .55rem; padding: .5rem .65rem; }
+.programming-days .check:has(input:checked) { background: #edf3e5; border-color: #81916b; }

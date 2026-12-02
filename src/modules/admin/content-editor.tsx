@@ -5,23 +5,25 @@ import { removeContent, saveContent } from "./content-actions";
 import { panels, parseOptions, weekdays } from "./config";
 import { RecordBrowser } from "./record-browser";
 import { RecordEditorDialog } from "./record-editor-dialog";
-import { CategoryOptions } from "./category-options";
 import { convertCatalogCents } from "@/modules/catalog/pricing";
 import type { MonetarySettings } from "@/modules/currencies/settings";
 import { ScheduleFields } from "@/modules/hours/schedule-fields";
 import { MediaPicker, type MediaOption } from "@/modules/media/picker";
-import { mapOptionAmounts, optionGroups } from "@/modules/products/options";
-import { VariantEditor } from "@/modules/products/variant-editor";
-import { productStatuses, statusFor } from "./product-status";
+import { optionGroups } from "@/modules/products/options";
+import { ProductFields } from "./product-fields";
+import { AnnouncementFields } from "@/modules/announcements/fields";
+import { PromotionFields } from "@/modules/promotions/fields";
+import { promotionTitle } from "@/modules/promotions/presentation";
 
 type Entry = Content & { comboItems: { productId: string; quantity: number }[]; gallery: { mediaId: string }[] };
-type EntrySummary = Pick<Content, "id" | "name" | "description" | "slug" | "externalId" | "categoryId" | "published" | "active" | "featured" | "archivedAt" | "mediaId"> & {
+type EntrySummary = Pick<Content, "id" | "name" | "description" | "slug" | "externalId" | "categoryId" | "subcategoryId" | "published" | "active" | "featured" | "archivedAt" | "mediaId" | "priceCents"> & {
   media: { mime: string; thumbnail: string | null } | null;
   options?: Content["options"];
 };
 type Reference = { id: string; name: string; categoryId?: string | null; active?: boolean; published?: boolean; priceCents?: number | null };
 
-export function ContentEditor({ section, record, showEditor, entries, media, categories, products, targets, schedules, affected, filters, typeKey, typeChoices, money }: {
+export function ContentEditor({ section, record, showEditor, entries, media, categories, products, targets, schedules, affected, filters, typeKey, typeChoices, money, timezone = "America/Mexico_City" }: {
+  timezone?: string;
   section: string;
   record?: Entry | null;
   showEditor: boolean;
@@ -44,7 +46,7 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
   const path = `/admin/${section}`;
   const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
   const newPath = path + (query.size ? "?" + query : "");
-  const specialized = ["PRODUCT", "CATEGORY", "COMBO", "PROMOTION", "HOURS"].includes(panel.kind);
+  const specialized = ["PRODUCT", "CATEGORY", "COMBO", "PROMOTION", "HOURS", "ANNOUNCEMENT"].includes(panel.kind);
   const primaryCategories = categories.filter(category => !category.categoryId);
   const productCategory = categories.some(category => category.id === record?.subcategoryId &&
     primaryCategories.some(parent => parent.id === category.categoryId)) ? record?.subcategoryId : record?.categoryId;
@@ -54,26 +56,17 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
   const form = showEditor && <>
         {record?.archivedAt ? <p>Registro archivado. Selecciónalo en la vista de archivados para restaurarlo.</p> : <ActionForm action={saveContent.bind(null, section, record?.id ?? null)}
           saveDraft={panel.kind === "PRODUCT" && !record?.published} successDialog successHref={specialized ? newPath : undefined}>
+          {panel.kind === "PRODUCT" ? <ProductFields record={record} category={productCategory} categories={categories} media={media} money={money} /> : panel.kind === "ANNOUNCEMENT" ? <AnnouncementFields record={record} media={media} timezone={timezone} /> : panel.kind === "PROMOTION" ? <PromotionFields record={record} media={media} targets={targets} timezone={timezone} /> : <>
           <label>Nombre<input name="name" required maxLength={120} defaultValue={record?.name ?? defaults[panel.kind]}
             placeholder={panel.kind === "HOURS" ? "Ej. Desayuno o cierre de Navidad" : undefined} /></label>
-          {record && panel.kind === "PRODUCT" && <small>UUID {record.id}<br />Creado: {record.createdAt.toISOString().slice(0, 10)} · Actualizado: {record.updatedAt.toISOString().slice(0, 10)}</small>}
-          {panel.kind === "PRODUCT" && <>
-            <input type="hidden" name="pricingCurrency" value="MXN" />
-            <label>ID de Google Sheets<input name="externalId" maxLength={160} defaultValue={record?.externalId ?? ""} /></label>
-          </>}
-          {panel.kind !== "CURRENCY" && <label>{panel.kind === "PRODUCT" ? "Descripción corta" : "Descripción"}<textarea name="description" rows={3} maxLength={2000} defaultValue={record?.description} /></label>}
+          {panel.kind !== "CURRENCY" && <label>Descripción<textarea name="description" rows={3} maxLength={2000} defaultValue={record?.description} /></label>}
           {!panel.singleton && <div className="field-grid">
-            {panel.kind === "PRODUCT" ? <label>Estado del platillo<select name="productStatus" defaultValue={statusFor(record ?? undefined)}>
-              {Object.entries(productStatuses).map(([value, status]) => <option key={value} value={value}>{status.label}</option>)}
-            </select></label> : <label className="check"><input name="published" type="checkbox" defaultChecked={record?.published} /> Publicar</label>}
+            <label className="check"><input name="published" type="checkbox" defaultChecked={record?.published} /> Publicar</label>
           </div>}
-          {specialized && panel.kind !== "PRODUCT" && <div className="field-grid"><input type="hidden" name="manageStatus" value="1" /><label className="check"><input name="active" type="checkbox" defaultChecked={record?.active ?? true} /> Activo</label><label className="check"><input name="featured" type="checkbox" defaultChecked={record?.featured} /> Destacado</label></div>}
+          {specialized && <div className="field-grid"><input type="hidden" name="manageStatus" value="1" /><label className="check"><input name="active" type="checkbox" defaultChecked={record?.active ?? true} /> Activo</label><label className="check"><input name="featured" type="checkbox" defaultChecked={record?.featured} /> Destacado</label></div>}
           {panel.kind === "CATEGORY" && <label>Categoría padre<select name="categoryId" defaultValue={record?.categoryId ?? ""}>
             <option value="">Sin categoría</option>
             {primaryCategories.filter(category => category.id !== record?.id).map(category => <option value={category.id} key={category.id}>{category.name}</option>)}
-          </select></label>}
-          {panel.kind === "PRODUCT" && <label>Categoría<select name="productCategory" defaultValue={productCategory ?? ""}>
-            <option value="">Sin categoría</option><CategoryOptions categories={categories} />
           </select></label>}
           {panel.kind === "CATEGORY" && products.length > 0 && <label>Asignar varios platillos<select name="assign" multiple size={5}>
             {products.map(product => <option key={product.id} value={product.id}>{product.name}</option>)}
@@ -95,7 +88,7 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
           {panel.kind === "HOURS" ? <ScheduleFields initial={parseOptions("HOURS", properties ?? { opens: "12:00", closes: "22:00" })} targets={targets} /> : <div className="field-grid">
             {panel.fields.map(field => {
               const amount = record?.priceCents ?? 0;
-              const value = field.name === "price" ? (panel.kind === "PRODUCT" ? toMxn(amount) : amount) / 100
+              const value = field.name === "price" ? amount / 100
                 : properties?.[field.name] ?? field.initial;
               if (field.type === "currencies") return <fieldset key={field.name}><legend>{field.label}</legend>
                 {["MXN", "USD"].map(currency => <label className="check" key={currency}><input name="enabled" type="checkbox" value={currency} defaultChecked={!Array.isArray(value) || value.includes(currency)} /> {currency}</label>)}
@@ -128,7 +121,7 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
               </label>;
             })}
           </div>}
-          {panel.kind === "PRODUCT" && <VariantEditor initial={mapOptionAmounts(optionGroups.safeParse(properties?.groups).data ?? [], toMxn)} />}
+          </>}
         </ActionForm>}
         {panel.kind === "TEMPLATE" && record?.published && <div className="export-links">
           <a className="button" href={`/api/admin/export?id=${record.id}&format=pdf`}>Descargar PDF</a>
@@ -143,12 +136,23 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
     <RecordBrowser key={section} section={section} current={record?.id} categories={categories} filters={filters} typeChoices={typeChoices} records={entries.map(entry => {
       const options = entry.options as Record<string, unknown> | undefined;
       const schedule = panel.kind === "HOURS" && options ? parseOptions("HOURS", options) : null;
+      const notice = panel.kind === "ANNOUNCEMENT" ? parseOptions("ANNOUNCEMENT", options ?? {}) : null;
+      const offer = panel.kind === "PROMOTION" ? parseOptions("PROMOTION", options ?? {}) : null;
+      const offerPeriod = offer ? [offer.days.length ? offer.days.map(day => weekdays[day]).join(", ") : "Todos los días",
+        offer.opens ? offer.opens + "–" + offer.closes : "Todo el día", offer.starts && "Desde " + offer.starts.replace("T", " "),
+        offer.ends && "Hasta " + offer.ends.replace("T", " "), offer.hideOutside && "Platillos ocultos fuera del horario"].filter(Boolean).join(" · ") : "";
+      const noticePeriod = notice ? [notice.starts ? "Desde " + notice.starts.replace("T", " ") : "Sin fecha inicial",
+        notice.ends ? "Hasta " + notice.ends.replace("T", " ") : "Sin fecha final",
+        notice.opens ? notice.opens + "–" + notice.closes : "Todo el día", "Prioridad " + notice.priority].join(" · ") : "";
       const period = schedule && [schedule.date || (schedule.days.length ? schedule.days.map(day => weekdays[day].slice(0, 3)).join(", ") : "Toda la semana"),
         schedule.opens === schedule.closes ? "Todo el día" : schedule.opens + "–" + schedule.closes].join(" · ");
       return {
         id: entry.id, name: entry.name, categoryId: entry.categoryId,
-        meta: period || entry.description.slice(0, 150), type: typeChoices.find(([key]) => key === options?.[typeKey])?.[1]
-          ?? (entry.categoryId ? categories.find(category => category.id === entry.categoryId)?.name : undefined),
+        ...(panel.kind === "PRODUCT" ? { priceCents: toMxn(entry.priceCents ?? 0),
+          variants: (optionGroups.safeParse(options?.groups).data ?? []).map(group => group.name) } : {}),
+        meta: offerPeriod || noticePeriod || period || entry.description.slice(0, 150), type: offer ? promotionTitle(offer) : notice ? "Aviso programado" : typeChoices.find(([key]) => key === options?.[typeKey])?.[1]
+          ?? [categories.find(category => category.id === entry.categoryId)?.name,
+            categories.find(category => category.id === entry.subcategoryId)?.name].filter(Boolean).join(" / "),
         published: entry.published, active: entry.active, featured: entry.featured, archived: !!entry.archivedAt, mediaId: entry.mediaId,
         mediaIsVideo: !!entry.media?.mime.startsWith("video/"), mediaHasPreview: !!entry.media && (entry.media.mime.startsWith("image/") || !!entry.media.thumbnail),
       };

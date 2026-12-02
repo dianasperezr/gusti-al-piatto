@@ -42,10 +42,11 @@ export async function initialVisual(): Promise<{ layout: VisualLayout; published
   const sections = [
     { ...emptySection(randomUUID(), "hero"), title: "" },
     ...old,
-    ...(["catalog", "combos", "promotions", "contact", "footer"] as const)
+    ...(["catalog", "combos", "promotions", "story", "contact", "footer"] as const)
       .filter(type => !existingTypes.has(type)).map(type => emptySection(randomUUID(), type)),
   ];
   return { published: false, layout: {
+    version: 2,
     style: {
       name: design?.name ?? "Gusti al piatto", description: design?.description ?? "La cocina italiana, servida a tu manera.",
       logoId: options?.logoId ?? "", coverId: design?.mediaId ?? "", primary: options?.accent ?? "#a94f2b",

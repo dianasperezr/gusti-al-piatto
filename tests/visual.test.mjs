@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { randomUUID } from "node:crypto";
-import { emptySection, readVisualLayout, sectionTitle, visualLayout } from "../src/modules/appearance/layout-schema.ts";
+import { emptySection, readVisualLayout, sectionTitle, visualLayout, visualSection } from "../src/modules/appearance/layout-schema.ts";
 import { monetarySettings } from "../src/modules/currencies/settings.ts";
 
 test("el borrador permite componentes predefinidos y rechaza URLs con código", () => {
@@ -20,6 +20,21 @@ test("la moneda base permanece habilitada incluso cuando se desactivan las alter
   assert.deepEqual(monetarySettings.parse({ base: "USD", enabled: [] }).enabled, ["USD"]);
 });
 
+test("el catálogo nuevo usa carrusel manual y los diseños guardados conservan su presentación", () => {
+  const section = emptySection(randomUUID(), "catalog");
+  assert.equal(section.layout, "carousel");
+  assert.equal(section.autoplay, false);
+  const { autoplay, autoplaySeconds, ...old } = { ...section, layout: "list" };
+  void autoplay; void autoplaySeconds;
+  const restored = visualSection.parse(old);
+  assert.equal(restored.layout, "list");
+  assert.equal(restored.autoplay, false);
+  assert.equal(restored.autoplaySeconds, 5);
+  assert.equal(visualSection.parse({ ...section, autoplay: true, autoplaySeconds: 8 }).autoplay, true);
+  assert.equal(visualSection.safeParse({ ...section, autoplaySeconds: 0 }).success, false);
+  assert.equal(visualSection.safeParse({ ...section, type: "hero" }).success, false);
+});
+
 test("la carta conserva la presentación heredada y aplica directamente los títulos y colores nuevos", () => {
   const style = {
     name: "Gusti", description: "", logoId: "", coverId: "", primary: "#a84027", secondary: "#303d2c", background: "#f8f4e9",
@@ -34,4 +49,15 @@ test("la carta conserva la presentación heredada y aplica directamente los tít
   const updated = readVisualLayout({ style, sections });
   assert.equal(updated.style.primary, style.primary);
   assert.equal(sectionTitle(updated.sections[0], style.name), "A la carta");
+  const contact = emptySection(randomUUID(), "contact");
+  const upgraded = readVisualLayout({ style, sections: [...sections, contact] });
+  assert.deepEqual(upgraded.sections.map(section => section.type), ["catalog", "story", "contact"]);
+  assert.equal(upgraded.version, 2);
+  assert.equal(visualLayout.safeParse(upgraded).success, true);
+  assert.equal(readVisualLayout({ style, sections: [...sections, contact] }).sections[1].id, upgraded.sections[1].id);
+  assert.equal(readVisualLayout(upgraded).sections.length, 3);
+  const removed = { ...upgraded, sections: upgraded.sections.filter(section => section.type !== "story") };
+  assert.equal(readVisualLayout(removed).sections.some(section => section.type === "story"), false);
+  const hidden = readVisualLayout({ style, sections: [{ ...contact, hidden: true }] });
+  assert.equal(hidden.sections[0].hidden, true);
 });

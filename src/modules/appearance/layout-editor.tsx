@@ -3,7 +3,7 @@
 import { DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, closestCenter, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Boxes, CalendarDays, Clapperboard, Contact, Grid2X2, GripVertical, Image as ImageIcon, Images, LayoutList, Maximize2, PanelBottom, PanelTop, PanelsTopLeft, Sparkles, Tag, Utensils } from "lucide-react";
+import { Boxes, CalendarDays, Clapperboard, Contact, GalleryHorizontalEnd, Grid2X2, GripVertical, Image as ImageIcon, Images, LayoutList, Maximize2, PanelBottom, PanelTop, PanelsTopLeft, Sparkles, Tag, Utensils } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useId, useRef, useState } from "react";
 import { MediaPicker, type MediaOption } from "@/modules/media/picker";
@@ -15,10 +15,10 @@ import "./layout-editor.css";
 type Resource = { id: string; name: string; mime?: string };
 const pairs = Object.entries(sectionNames) as [SectionKind, string][];
 const sectionIcons = {
-  hero: PanelTop, banner: ImageIcon, catalog: Utensils, daily: CalendarDays, featured: Sparkles,
+  hero: PanelTop, story: PanelsTopLeft, banner: ImageIcon, catalog: Utensils, daily: CalendarDays, featured: Sparkles,
   combos: Boxes, promotions: Tag, gallery: Images, videos: Clapperboard, info: PanelsTopLeft, contact: Contact, footer: PanelBottom,
 };
-const presentationIcons = { grid: Grid2X2, list: LayoutList, wide: Maximize2 };
+const presentationIcons = { grid: Grid2X2, list: LayoutList, wide: Maximize2, carousel: GalleryHorizontalEnd };
 const settings = {
   typography: [["classic", "Clásica"], ["modern", "Moderna"], ["editorial", "Editorial"]],
   icon: [["utensils", "Marca Gusti"], ["leaf", "Hoja"], ["none", "Ocultar icono"]],
@@ -133,8 +133,10 @@ export function LayoutEditor({ initial, assets, categories, published }: {
             <label>Tipo de sección<select value={section.type} onChange={event => {
               const type = event.target.value as SectionKind;
               setLayout(current => ({ ...current, sections: current.sections.map(item => item.id === section.id
-                ? { ...item, type, title: item.title === sectionNames[item.type] ? sectionNames[type] : item.title } : item) }));
+                ? { ...item, type, layout: item.layout === "carousel" && !sectionControls[type].carousel ? "grid" : item.layout,
+                  title: item.title === sectionNames[item.type] ? sectionNames[type] : item.title } : item) }));
             }}>{pairs.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            {section.type === "story" && <><p className="muted">Este es el bloque con la fotografía de pasta. Puedes cambiar su contenido, moverlo u ocultarlo. Si no eliges un archivo, conserva la fotografía original; sin enlace personalizado, el botón abre el menú.</p><label>Texto superior<input maxLength={140} value={section.eyebrow} onChange={event => updateSection("eyebrow", event.target.value)} /></label></>}
             <label>Título<input maxLength={140} value={section.title} placeholder={section.type === "hero" ? "Del corazón a la mesa." : sectionTitle({ ...section, title: "" }, style.name)}
               onChange={event => updateSection("title", event.target.value)} /></label>
             <label>Descripción<textarea maxLength={2000} rows={3} value={section.description}
@@ -142,12 +144,18 @@ export function LayoutEditor({ initial, assets, categories, published }: {
               onChange={event => updateSection("description", event.target.value)} /></label>
             {controls.layout && <fieldset>
               <legend>Presentación</legend>
-              <div className="visual-presentations">{(Object.keys(sectionPresentations) as VisualSection["layout"][]).map(value => {
+              <div className="visual-presentations">{(Object.keys(sectionPresentations) as VisualSection["layout"][]).filter(value => value !== "carousel" || controls.carousel).map(value => {
                 const Icon = presentationIcons[value];
                 return <button type="button" key={value} className="button" aria-pressed={section.layout === value} onClick={() => updateSection("layout", value)}>
                   <Icon size={19} aria-hidden="true" /> {sectionPresentations[value]}
                 </button>;
               })}</div>
+              {controls.carousel && section.layout === "carousel" && <div className="action-form">
+                <p className="muted">Los platillos aparecen en una fila desplazable por categoría. Se puede deslizar con el dedo, arrastrar con el ratón o usar las flechas.</p>
+                <label className="check"><input type="checkbox" checked={section.autoplay} onChange={event => updateSection("autoplay", event.target.checked)} />Avanzar automáticamente</label>
+                {section.autoplay && <label>Segundos entre avances<input type="number" min={3} max={20} value={section.autoplaySeconds} onChange={event => updateSection("autoplaySeconds", Number(event.target.value))} /></label>}
+                <small>El avance se pausa al interactuar. Los visitantes pueden pausarlo o recorrer la fila manualmente.</small>
+              </div>}
             </fieldset>}
             {(controls.category || controls.limit) && <div className="field-grid">
               {controls.category && <label>Categoría<select value={section.categoryId} onChange={event => updateSection("categoryId", event.target.value)}>

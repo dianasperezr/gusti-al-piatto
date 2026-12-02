@@ -20,7 +20,8 @@ export async function deleteCatalogEntries(tx: Prisma.TransactionClient, ids: st
   const dependent = await tx.content.findFirst({
     where: { id: { notIn: ids }, OR: [{ categoryId: { in: ids } }, { subcategoryId: { in: ids } },
       { comboItems: { some: { productId: { in: ids } } } },
-      ...ids.flatMap(id => [{ options: { path: ["scheduleId"], equals: id } }, { options: { path: ["targets"], array_contains: [id] } }]),
+      ...ids.flatMap(id => [{ options: { path: ["scheduleId"], equals: id } }, { options: { path: ["targets"], array_contains: [id] } },
+        { options: { path: ["exclusions"], array_contains: [id] } }]),
     ] }, select: { name: true },
   });
   if (dependent) throw new Error(`Revisa «${dependent.name}»: usa un registro seleccionado. Retira esa relación antes de eliminarlo.`);

@@ -10,7 +10,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { requireUser } from "@/modules/auth/session";
 import { normalizeNumber } from "@/modules/orders/settings";
 import { convertCatalogCents } from "@/modules/catalog/pricing";
-import { cents, decimalCents, mapOptionAmounts, optionGroups, parseGroupFields, parseGroups, uuidList } from "@/modules/products/options";
+import { cents, decimalCents, mapOptionAmounts, optionGroups, parseGroupFields, parseGroups, uuidList, variantMediaIds } from "@/modules/products/options";
 import { contentFields, panelFor, parseOptions } from "./config";
 import { productStatus, productStatuses } from "./product-status";
 import { deleteCatalogEntries, moveCategory } from "./catalog-mutations";
@@ -64,6 +64,9 @@ export async function saveContent(section: string, suppliedId: string | null, _:
     if ("starts" in options && options.starts && options.ends && options.starts >= options.ends) {
       return { error: "El fin debe ser posterior al inicio." };
     }
+    if (panel.kind === "PROMOTION" && values.promotionScope === "selected" && "targets" in options && !options.targets.length) {
+      return { error: "Selecciona al menos una categoría o un platillo para la promoción." };
+    }
 
     const comboIds = panel.kind === "COMBO" ? uniqueIds(form.getAll("products")) : [];
     const quantities = comboIds.map(productId => ({
@@ -71,6 +74,9 @@ export async function saveContent(section: string, suppliedId: string | null, _:
     }));
     const sequence = panel.media && form.has("mediaSequence") ? uniqueIds(String(values.mediaSequence ?? "").split(",").filter(Boolean)) : null;
     if (sequence) content.mediaId = sequence[0] ?? null;
+    if (panel.kind === "ANNOUNCEMENT" && content.published && !content.mediaId) {
+      return { error: "Selecciona una imagen o un video antes de activar el aviso." };
+    }
     const gallery = sequence ? sequence.slice(1) : ["PRODUCT", "COMBO"].includes(panel.kind)
       ? uniqueIds(String(values.gallery ?? "").split(",").map(value => value.trim()).filter(Boolean)) : [];
     const assignments = panel.kind === "CATEGORY" ? uniqueIds(form.getAll("assign")) : [];
@@ -90,6 +96,16 @@ export async function saveContent(section: string, suppliedId: string | null, _:
 
     savedId = await db().$transaction(async tx => {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(672555)::text`;
+      if (panel.kind === "PROMOTION" && "exclusions" in options) {
+        const references = [...new Set([...options.targets, ...options.exclusions])];
+        if (references.length && await tx.content.count({ where: { id: { in: references }, kind: { in: ["CATEGORY", "PRODUCT", "COMBO"] }, archivedAt: null } }) !== references.length) {
+          throw new Error("Selecciona categorías, platillos o paquetes vigentes para la promoción.");
+        }
+      }
+      if (panel.kind === "ANNOUNCEMENT" && content.mediaId) {
+        const assets = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "media_assets" WHERE id = ${content.mediaId}::uuid AND (mime_type LIKE 'image/%' OR mime_type LIKE 'video/%') FOR KEY SHARE`;
+        if (!assets.length) throw new Error("Selecciona una imagen o un video válido para el aviso.");
+      }
       const existing = id ? await tx.content.findFirst({ where: { id, kind: panel.kind }, select: { position: true, categoryId: true } }) : null;
       const tail = !id ? await tx.content.aggregate({ where: { kind: panel.kind }, _max: { position: true } }) : null;
       content.position = existing?.position ?? ((tail?._max.position ?? -1) + 1);
@@ -117,6 +133,9 @@ export async function saveContent(section: string, suppliedId: string | null, _:
             previousGroups.find(entry => entry.name === group)?.choices.find(entry => entry.name === choice)?.cents));
           storedOptions = { ...options, groups: optionGroups.parse(groups) };
         }
+      }
+      if (existingProduct && "nutrition" in storedOptions) {
+        storedOptions = { ...storedOptions, nutrition: parseOptions("PRODUCT", existingProduct.options).nutrition };
       }
       if ("base" in options) {
         const previous = await tx.content.findUnique({ where: { id: "currency" }, select: { options: true } });
@@ -173,6 +192,13 @@ export async function saveContent(section: string, suppliedId: string | null, _:
       if ("logoId" in options && options.logoId) {
         const logo = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "media_assets" WHERE id = ${options.logoId}::uuid AND mime_type LIKE 'image/%' FOR KEY SHARE`;
         if (!logo.length) throw new Error("Selecciona un logotipo válido.");
+      }
+      if ("groups" in options) {
+        const images = variantMediaIds(options.groups);
+        if (images.length) {
+          const found = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "media_assets" WHERE id IN (${Prisma.join(images.map(id => Prisma.sql`${id}::uuid`))}) AND mime_type LIKE 'image/%' FOR KEY SHARE`;
+          if (found.length !== images.length) throw new Error("Selecciona fotografías válidas para las variantes.");
+        }
       }
       if ("deliveryImageId" in options && options.deliveryImageId) {
         const image = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "media_assets" WHERE id = ${options.deliveryImageId}::uuid AND mime_type LIKE 'image/%' FOR KEY SHARE`;
@@ -278,6 +304,9 @@ export async function manageContent(section: string, ids: string[], command: z.i
         }
         if (operation === "publish" && panel.kind === "COMBO" && list.some(record => !record.comboItems.length)) {
           throw new Error("Selecciona paquetes con al menos un platillo para publicar.");
+        }
+        if (operation === "publish" && panel.kind === "ANNOUNCEMENT" && list.some(record => !record.mediaId)) {
+          throw new Error("Selecciona una imagen o un video en cada aviso antes de activarlo.");
         }
         await tx.content.updateMany({ where: { id: { in: valid } }, data: edits[operation] });
       }

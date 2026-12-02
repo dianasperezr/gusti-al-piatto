@@ -8,10 +8,10 @@ import type { PublicMedia } from "./pricing";
 
 export type ProductKind = "dish" | "drink" | "combo";
 
-export function ItemMedia({ media, name, hero = false }: { media: PublicMedia; name: string; hero?: boolean }) {
+export function ItemMedia({ media, name, hero = false, full = false }: { media: PublicMedia; name: string; hero?: boolean; full?: boolean }) {
   if (media.video) return <MenuVideo src={media.src} poster={media.poster} name={name} />;
   return <picture className="media-picture">
-    {!hero && media.poster && <source media="(max-width: 600px) and (max-resolution: 1.5dppx)" srcSet={media.poster} />}
+    {!hero && !full && media.poster && <source media="(max-width: 600px) and (max-resolution: 1.5dppx)" srcSet={media.poster} />}
     <Image src={media.src} alt={hero ? "" : name} fill sizes={hero ? "(max-width: 800px) 100vw, 50vw" : "(max-width: 640px) 100vw, 400px"} unoptimized={media.src.startsWith("/media/")} preload={hero} className="cover-media" />
   </picture>;
 }
@@ -20,7 +20,7 @@ export function ProductThumbnail({ media, kind }: { media?: PublicMedia; kind: P
   const src = media?.poster ?? (!media?.video ? media?.src : undefined);
   const Icon = media?.video ? Film : kind === "combo" ? Package : kind === "drink" ? GlassWater : Utensils;
   return <span className="product-thumbnail" aria-hidden="true">
-    {src ? <Image src={src} alt="" fill sizes="(max-width: 500px) 90px, 140px" unoptimized={src.startsWith("/media/")} className="cover-media" />
+    {src ? <Image src={src} alt="" fill sizes="(max-width: 600px) 30vw, 200px" unoptimized={src.startsWith("/media/")} className="cover-media" />
       : <Icon size={26} strokeWidth={1.4} />}
   </span>;
 }
@@ -54,7 +54,7 @@ export function ProductGallery({ assets, name, kind, onOpen }: {
       if (!skipClick.current) onOpen();
       skipClick.current = false;
     }}><ProductThumbnail media={current} kind={kind} /></button>
-      : <ItemMedia key={current.src} media={current} name={name} />}
+      : <ItemMedia key={current.src} media={current} name={name} full />}
     {assets.length > 1 && <>
       <button type="button" className="carousel-arrow previous" aria-label={`Anterior en galería de ${name}`} onClick={() => move(-1)}><ChevronLeft aria-hidden="true" /></button>
       <button type="button" className="carousel-arrow next" aria-label={`Siguiente en galería de ${name}`} onClick={() => move(1)}><ChevronRight aria-hidden="true" /></button>

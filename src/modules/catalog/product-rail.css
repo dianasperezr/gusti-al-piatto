@@ -1,0 +1,14 @@
+.restaurant :is(.visual-page, .visual-content, .menu-content, .menu-group) { min-width: 0; }
+.restaurant .product-rail { min-width: 0; width: 100%; max-width: 100%; overflow: clip; }
+.restaurant .product-rail-controls { display: flex; align-items: center; justify-content: flex-end; gap: .4rem; margin-block: .6rem; }
+.restaurant .product-rail-controls > small { margin-right: auto; color: var(--quiet); font-size: .75rem; }
+.restaurant .product-rail-controls .button { min-width: 42px; min-height: 42px; padding: .4rem .6rem; }
+.restaurant .product-rail-track { position: relative; display: flex; flex-flow: row nowrap; align-items: stretch; gap: .75rem; width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: thin; padding-block: .25rem .8rem; cursor: grab; }
+.restaurant .product-rail-track > .product-card { flex: 0 0 min(90%, 28rem); width: min(90%, 28rem); min-width: 0; scroll-snap-align: start; }
+.restaurant .product-rail-track[data-dragging] { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+.restaurant .product-rail-track:focus-visible { outline: 2px solid var(--restaurant-secondary); outline-offset: -2px; }
+.restaurant .section-carousel, .restaurant .section-carousel .menu-group { min-width: 0; max-width: 100%; }
+@media (max-width: 600px) {
+  .restaurant .product-rail-track { gap: .6rem; }
+  .restaurant .product-rail-controls > small { font-size: .7rem; }
+}

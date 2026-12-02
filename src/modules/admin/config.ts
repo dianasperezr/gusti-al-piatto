@@ -4,6 +4,7 @@ import { monetarySettings } from "@/modules/currencies/settings";
 import { optionGroups } from "@/modules/products/options";
 import { promotion } from "@/modules/promotions/rules";
 import { behaviors, schedule, timing } from "@/modules/hours/rules";
+import { announcementOptions } from "@/modules/announcements/rules";
 
 const short = z.string().trim().max(120);
 const copy = z.string().trim().max(2000);
@@ -33,6 +34,7 @@ export const options = {
     ...timing,
   }),
   PROMOTION: promotion,
+  ANNOUNCEMENT: announcementOptions,
   HOURS: schedule,
   SECTION: z.object({
     type: z.enum(["text", "promotions", "combos", "catalog"]),
@@ -88,12 +90,15 @@ const availability: Field = { name: "available", label: "Disponible para el carr
 
 type Panel = { title: string; kind: Kind; fields: Field[]; singleton?: boolean; admin?: boolean; media?: boolean };
 export const panels: Record<string, Panel> = {
+  avisos: { title: "Avisos emergentes", kind: "ANNOUNCEMENT", media: true, fields: [
+    ...dateFields,
+    { name: "priority", label: "Prioridad", type: "number", initial: "0" },
+  ] },
   platillos: { title: "Platillos", kind: "PRODUCT", media: true, fields: [
     { name: "price", label: "Precio (MXN)", type: "number", initial: "0", step: "0.01" },
     availability,
     { name: "details", label: "Descripción completa", type: "textarea", initial: "", optional: true },
     { name: "ingredients", label: "Ingredientes", type: "list", initial: "", optional: true },
-    { name: "nutrition", label: "Información alimentaria", type: "textarea", initial: "", optional: true },
     { name: "groups", label: "Variantes y complementos", type: "groups", initial: "", optional: true },
   ] },
   categorias: { title: "Categorías", kind: "CATEGORY", media: true, fields: [
@@ -106,10 +111,12 @@ export const panels: Record<string, Panel> = {
     ...dateFields,
   ] },
   promociones: { title: "Promociones", kind: "PROMOTION", media: true, fields: [
-    { name: "method", label: "Tipo de promoción", type: "select", initial: "notice", choices: [["notice", "Anuncio"], ["percent", "Descuento porcentual"], ["fixed", "Descuento fijo"], ["price", "Precio promocional"]] },
+    { name: "method", label: "Tipo de promoción", type: "select", initial: "percent", choices: [["percent", "Porcentaje de descuento"], ["multibuy", "2×1 / 3×2"], ["availability", "Disponibilidad por días"], ["notice", "Aviso informativo"], ["fixed", "Descuento fijo"], ["price", "Precio promocional"]] },
     { name: "amount", label: "Importe en centavos o porcentaje entero", type: "number", initial: "0" },
     { name: "minimum", label: "Unidades de cada grupo promocional", type: "number", initial: "1" },
     { name: "targets", label: "Platillos, categorías y paquetes", type: "targets", initial: "", optional: true },
+    { name: "exclusions", label: "Excluir categorías o platillos", type: "targets", initial: "", optional: true },
+    { name: "hideOutside", label: "Mostrar solo durante la promoción", type: "checkbox", initial: false },
     { name: "priority", label: "Prioridad (mayor primero)", type: "number", initial: "0" },
     { name: "stacking", label: "Permitir acumulación con otras promociones acumulables", type: "checkbox", initial: false },
     { name: "restrictions", label: "Restricciones que verá el cliente", type: "textarea", initial: "", optional: true },

@@ -42,7 +42,7 @@ export type OrderSummary = {
   fulfillment?: Fulfillment;
   exchange: Pick<MonetarySettings, "rate" | "direction" | "updatedAt" | "guaranteed">;
 };
-export type QuoteReply = { id: string; fingerprint: string; summary: OrderSummary; changed?: boolean; url?: string };
+export type QuoteReply = { id: string; fingerprint: string; summary: OrderSummary; changed?: boolean; url?: string; submissionError?: string };
 
 const oneLine = (value: string) => value.replace(/\s+/gu, " ").trim();
 

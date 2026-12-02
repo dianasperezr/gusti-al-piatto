@@ -10,6 +10,8 @@ import { withinOrderHours } from "@/modules/orders/settings";
 import { evaluateRules, inWindow, localDateTimeAt } from "@/modules/hours/rules";
 import type { Offer } from "@/modules/promotions/offer-pricing";
 import type { CatalogItem, PublicMedia } from "./pricing";
+import { selectAnnouncement } from "@/modules/announcements/rules";
+import { matchesPromotion, visibleDuringPromotions } from "@/modules/promotions/rules";
 
 const mediaInfo = { select: { id: true, mime: true, thumbnail: true } } as const;
 const mediaUrl = (id: string) => `/media/${id}`;
@@ -23,8 +25,11 @@ const rank = (a: Ranked, b: Ranked) => Number(a.last) - Number(b.last) || Number
 
 async function readMenu(preview = false) {
   const recordsPromise = db().content.findMany({
-    where: { published: true, active: true, archivedAt: null, kind: { not: "TEMPLATE" } },
-    select: { id: true, name: true, kind: true, description: true, options: true, position: true,
+    where: { archivedAt: null, kind: { not: "TEMPLATE" }, OR: [
+      { published: true, active: true },
+      { kind: "PROMOTION", options: { path: ["hideOutside"], equals: true } },
+    ] },
+    select: { id: true, name: true, kind: true, description: true, options: true, position: true, published: true, active: true, archivedAt: true,
       categoryId: true, subcategoryId: true, featured: true, priceCents: true, slug: true, media: mediaInfo,
       comboItems: { select: { productId: true, quantity: true } },
       gallery: { orderBy: { position: "asc" }, select: { media: mediaInfo } },
@@ -37,7 +42,7 @@ async function readMenu(preview = false) {
   return { records, visual, assets };
 }
 
-const publicMenuData = unstable_cache(() => readMenu(), ["public-menu-v3"], { tags: [publicMenuTag], revalidate: 60 });
+const publicMenuData = unstable_cache(() => readMenu(), ["public-menu-v4"], { tags: [publicMenuTag], revalidate: 60 });
 const renderMenuData = cache(publicMenuData);
 
 export async function getMenu(date = new Date(), preview = false, fresh = false) {
@@ -75,20 +80,31 @@ export async function getMenu(date = new Date(), preview = false, fresh = false)
   }).sort(rank);
 
   const offerCards = records.flatMap(record => {
-    if (record.kind !== "PROMOTION") return [];
+    if (record.kind !== "PROMOTION" || !record.published || !record.active) return [];
     const offer = parseOptions("PROMOTION", record.options);
     const state = evaluateRules(now, schedules, [record.id]);
     if (!inWindow(now, offer) || ["hidden", "unavailable"].includes(state.behavior) || !state.orderable) return [];
-    return [{ ...offer, id: record.id, name: record.name, description: record.description, media: describeMedia(record.media),
+    const names = (ids: string[]) => ids.map(id => records.find(record => record.id === id)?.name).filter(Boolean).join(", ");
+    const scopeLabel = (offer.targets.length ? "Aplica en: " + (names(offer.targets) || "platillos seleccionados") : "Aplica en todo el catálogo") +
+      (offer.exclusions.length ? ". Excepto: " + (names(offer.exclusions) || "platillos excluidos") : "");
+    return [{ ...offer, id: record.id, name: record.name, scopeLabel, description: record.description, media: describeMedia(record.media),
       ...rankWith(state.behavior, record.featured) }];
   }).sort(rank);
   const offersFor = (ids: Array<string | null>): Offer[] =>
-    offerCards.filter(offer => !offer.targets.length || offer.targets.some(target => ids.includes(target)))
-      .map(({ id, name, method, amount, minimum, priority, stacking, targets }) => ({ id, name, method, amount, minimum, priority, stacking, targets }));
+    offerCards.filter(offer => matchesPromotion(offer, ids))
+      .map(({ id, name, method, amount, minimum, priority, stacking, targets, description, restrictions, scopeLabel }) =>
+        ({ id, name, method, amount, minimum, priority, stacking, targets, description, restrictions, scopeLabel }));
+  const visibilityPromotions = records.flatMap(record => {
+    if (record.kind !== "PROMOTION") return [];
+    const offer = parseOptions("PROMOTION", record.options);
+    return offer.hideOutside ? [{ id: record.id, ...offer }] : [];
+  });
+  const activePromotions = new Set(offerCards.map(offer => offer.id));
 
   const items: CatalogItem[] = [];
   const productRefs = new Map<string, CatalogItem>();
   for (const record of records.filter(entry => entry.kind === "PRODUCT")) {
+    if (!visibleDuringPromotions(visibilityPromotions, activePromotions, [record.id, record.categoryId, record.subcategoryId])) continue;
     const main = record.categoryId ? categoryStatus.get(record.categoryId) : null;
     const sub = record.subcategoryId ? categoryStatus.get(record.subcategoryId) : null;
     if ((record.categoryId && (!main || !categories.some(category => category.id === record.categoryId))) ||
@@ -114,6 +130,7 @@ export async function getMenu(date = new Date(), preview = false, fresh = false)
   }
   const productRecords = new Map(records.filter(record => record.kind === "PRODUCT").map(record => [record.id, record]));
   for (const record of records.filter(entry => entry.kind === "COMBO")) {
+    if (!visibleDuringPromotions(visibilityPromotions, activePromotions, [record.id])) continue;
     const data = parseOptions("COMBO", record.options);
     if (!inWindow(now, data)) continue;
     const state = evaluateRules(now, schedules, [record.id]);
@@ -143,6 +160,7 @@ export async function getMenu(date = new Date(), preview = false, fresh = false)
 
   const visuals = new Map(assets.map(asset => [asset.id, describeMedia(asset)]));
   return {
+    announcement: selectAnnouncement(records.filter(record => record.kind === "ANNOUNCEMENT").map(record => ({ ...record, media: describeMedia(record.media) })), date, contact.timezone),
     visual: visual ? {
       style: visual.style,
       sections: visual.sections.filter(section => !section.hidden).map(section => ({
