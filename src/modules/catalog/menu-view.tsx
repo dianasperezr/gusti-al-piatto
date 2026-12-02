@@ -20,6 +20,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSPro
 import type { MenuData } from "./menu";
 import { formatPrice, unitCents, quoteCart, convertCents, itemMediaList, previewMedia, type CatalogItem, type Currency, type PublicMedia } from "./pricing";
 import "./menu-theme.css";
+import "./promotion-cards.css";
 import { AnnouncementPopup } from "@/modules/announcements/popup";
 
 const cartKey = "gusti-cart-v1";
@@ -333,10 +334,12 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
     </p>;
   }
 
-  function promotions(limit = Infinity) {
-    return <div className="menu-grid">{menu.promotions.slice(0, limit).map(promotion => <article className={promotion.banner ? "menu-card promo-banner" : "menu-card"} key={promotion.id}>
-      {promotion.media && <div className={"item-image" + (promotion.media.video ? " item-video" : "")}><ItemMedia media={promotion.media} name={promotion.name} /></div>}
-      <div className="item-body"><h3>{promotion.name}</h3><p>{promotion.description}</p>
+  function promotions(limit = Infinity, bannerStyle: VisualSection["promotionStyle"] = "card") {
+    return <div className={"menu-grid promotion-cards promotion-style-" + bannerStyle}>{menu.promotions.slice(0, limit).map(promotion => <article className={"promotion-card" + (promotion.banner ? " promotion-highlighted" : "")} key={promotion.id}>
+      {promotion.media && <div className={"promotion-art" + (promotion.media.video ? " promotion-video" : "")}>
+        {promotion.media.video ? <ItemMedia media={promotion.media} name={promotion.name} full /> : <Image src={promotion.media.src} alt={promotion.name} width={1200} height={800} sizes="(max-width: 600px) 100vw, 600px" unoptimized />}
+      </div>}
+      <div className="promotion-copy"><span className="promotion-kicker">{promotion.banner ? "Promoción destacada" : "Para disfrutar más"}</span><h3>{promotion.name}</h3>{promotion.description && <p>{promotion.description}</p>}
         {["percent", "multibuy", "availability"].includes(promotion.method) && <strong>{promotionTitle(promotion)}</strong>}
         {(promotion.method === "fixed" || promotion.method === "price") && <strong>{promotion.method === "fixed" ? "Descuento de " : "Precio promocional "}
           {price(convertCents(promotion.amount, menu.base, currency, menu.rate, menu.money))}</strong>}
@@ -476,7 +479,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
       daily: () => cards(item => item.kind === "PRODUCT" && item.available),
       featured: () => cards(item => item.featured),
       combos: () => cards(item => item.kind === "COMBO"),
-      promotions: () => promotions(section.limit),
+      promotions: () => promotions(section.limit, section.promotionStyle),
       gallery: () => gallery(section.assets.filter(asset => !asset.video).slice(0, section.limit), title),
       videos: () => gallery(section.assets.filter(asset => asset.video).slice(0, section.limit), title),
       banner: () => null,

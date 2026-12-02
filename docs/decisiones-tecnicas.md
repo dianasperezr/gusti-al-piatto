@@ -66,6 +66,8 @@
 
 ## Rendimiento y operación
 
+- Las secciones de promociones guardan `promotionStyle` (card, split o poster), con tarjeta como valor compatible para diseños anteriores. Sus imágenes usan altura automática y ancho completo, sin marcos que recorten el contenido; los videos conservan un marco con ajuste completo. La presentación se aplica tanto en la vista previa como en el menú publicado, sin cambiar precios ni reglas promocionales.
+
 - El catálogo sin diseño publicado y las secciones nuevas de catálogo comparten una presentación inicial de carrusel horizontal manual. Los diseños ya guardados mantienen su elección explícita. `VisualSection` guarda `layout: carousel`, `autoplay` y `autoplaySeconds` con valores predeterminados compatibles, sin migración SQL. La fila usa desplazamiento nativo sin salto de línea, ancho limitado al contenedor y ajuste por tarjeta; se mantienen las categorías, filtros y controles del carrito. El ratón usa un umbral de arrastre para evitar abrir el detalle o agregar al carrito al deslizar.
 - El avance automático es opcional, tiene control de pausa y se suspende por interacción, foco, movimiento reducido, pestaña oculta, ventana modal o falta de visibilidad. Las imágenes de portada llenan el lateral de la tarjeta; la galería del detalle conserva su marco 16:9 sin recorte.
 

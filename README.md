@@ -173,6 +173,8 @@ En **Exportaciones**, crea o edita una plantilla y elige su contenido, formato y
 
 ## Constructor visual y monedas
 
+En la sección **Promociones** del diseño, **Estilo de los banners de promociones** permite elegir Tarjeta (imagen arriba), Horizontal (imagen al lado) o Cartel (imagen protagonista). Las imágenes conservan su proporción y se muestran completas, sin recortes. En móvil el texto queda debajo. La opción Destacar como banner del registro añade un borde destacado. Guarda el borrador y publica el diseño para aplicar el estilo.
+
 El catálogo inicial muestra una fila horizontal de platillos por categoría, con la foto ampliada hasta los bordes de cada tarjeta. No necesita publicar un diseño para usar el carrusel. Puedes deslizar con el dedo o el panel táctil, arrastrar con el ratón o usar las flechas y el teclado. La fila conserva las variantes, los precios y la leyenda de promoción.
 
 En **Diseño del sitio → Categorías y platillos → Presentación**, elige **Carrusel horizontal** o vuelve a **Cuadrícula**, **Lista** o **Ancho completo**. Las secciones de destacados, menú del día y paquetes también admiten carrusel. **Avanzar automáticamente** permite elegir de 3 a 20 segundos entre avances; está desactivado inicialmente. El avance se pausa al interactuar, respeta la preferencia de reducir movimiento y se detiene mientras el carrusel no está visible, la pestaña está oculta o hay una ventana abierta. Los diseños guardados conservan su presentación elegida. Guarda el borrador para probarlo y pulsa **Publicar diseño** para aplicarlo al menú público.

@@ -157,6 +157,9 @@ export function LayoutEditor({ initial, assets, categories, published }: {
                 <small>El avance se pausa al interactuar. Los visitantes pueden pausarlo o recorrer la fila manualmente.</small>
               </div>}
             </fieldset>}
+            {section.type === "promotions" && <label>Estilo de los banners de promociones<select value={section.promotionStyle} onChange={event => updateSection("promotionStyle", event.target.value as VisualSection["promotionStyle"])}>
+              <option value="card">Tarjeta · Imagen arriba</option><option value="split">Horizontal · Imagen al lado</option><option value="poster">Cartel · Imagen protagonista</option>
+            </select><small>Las imágenes se muestran completas. En móvil, la información queda debajo de la imagen. Guarda y publica el diseño para aplicarlo.</small></label>}
             {(controls.category || controls.limit) && <div className="field-grid">
               {controls.category && <label>Categoría<select value={section.categoryId} onChange={event => updateSection("categoryId", event.target.value)}>
                 <option value="">Todas</option>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}

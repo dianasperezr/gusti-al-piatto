@@ -1,0 +1,20 @@
+.restaurant .promotion-cards { align-items: start; gap: 1.25rem; }
+.restaurant .promotion-card { min-width: 0; overflow: hidden; border: 1px solid #ded5c5; border-radius: 1.2rem; background: #fffcf6; color: #302d24; box-shadow: 0 8px 28px #302d240a; }
+.restaurant .promotion-highlighted { border-color: var(--restaurant-secondary); }
+.restaurant .promotion-art { width: 100%; background: #eee8dc; }
+.restaurant .promotion-art > img { display: block; width: 100%; height: auto; object-fit: contain; }
+.restaurant .promotion-video { position: relative; aspect-ratio: 16 / 9; }
+.restaurant .promotion-video :is(video, img) { object-fit: contain; }
+.restaurant .promotion-copy { display: grid; gap: .8rem; padding: clamp(1rem, 3vw, 1.6rem); }
+.restaurant .promotion-kicker { color: #746044; text-transform: uppercase; font: 600 .68rem/1.4 Arial, sans-serif; letter-spacing: .12em; }
+.restaurant .promotion-copy h3 { font: 500 clamp(1.3rem, 3vw, 1.8rem)/1.2 var(--serif); margin: 0; }
+.restaurant .promotion-copy > strong { justify-self: start; border-radius: .6rem; padding: .6rem .8rem; background: #eee4d0; color: #60401e; font-size: 1rem; }
+.restaurant .promotion-copy p { font-size: .9rem; line-height: 1.6; white-space: pre-wrap; }
+.restaurant .promotion-copy small { color: #655f53; font-size: .78rem; line-height: 1.6; }
+.restaurant .promotion-style-split .promotion-card:has(.promotion-art) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; }
+.restaurant .promotion-style-poster .promotion-copy { border-top: 4px solid var(--restaurant-secondary); background: #f4edde; }
+.restaurant .promotion-style-poster .promotion-copy h3 { font-size: clamp(1.5rem, 3vw, 2rem); }
+@media (max-width: 600px) {
+  .restaurant .promotion-cards { grid-template-columns: minmax(0, 1fr); }
+  .restaurant .promotion-style-split .promotion-card:has(.promotion-art) { grid-template-columns: minmax(0, 1fr); }
+}

@@ -63,6 +63,7 @@ export const visualSection = z.object({
   layout: z.enum(["grid", "list", "wide", "carousel"]),
   autoplay: z.boolean().default(false),
   autoplaySeconds: z.number().int().min(3).max(20).default(5),
+  promotionStyle: z.enum(["card", "split", "poster"]).default("card"),
   media: z.array(z.uuid()).max(16),
   categoryId: asset,
   limit: z.number().int().min(1).max(48),
@@ -126,5 +127,5 @@ export function emptySection(id: string, type: SectionKind): VisualSection {
   return { id, type, title, description: type === "story" ? "De las entradas al último bocado de postre. Encuentra lo que se te antoja hoy." : "",
     eyebrow: type === "story" ? "Para disfrutar a tu ritmo" : "", hidden: false,
     ...(type === "catalog" ? defaultCatalogPresentation : { layout: "grid" as const, autoplay: false, autoplaySeconds: 5 }),
-    media: [], categoryId: "", limit: 12, button: type === "story" ? "Explorar el menú" : "", url: "" };
+    promotionStyle: "card", media: [], categoryId: "", limit: 12, button: type === "story" ? "Explorar el menú" : "", url: "" };
 }
