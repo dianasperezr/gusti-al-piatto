@@ -2,6 +2,8 @@ import "./helpers/render-components.mjs";
 import { registerHooks } from "node:module";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { quoteCart } from "../src/modules/catalog/pricing.ts";
 registerHooks({ resolve(specifier, context, nextResolve) {
   const mocks = {
@@ -13,6 +15,7 @@ registerHooks({ resolve(specifier, context, nextResolve) {
   return Object.hasOwn(mocks, specifier) ? { url: "data:text/javascript," + encodeURIComponent(mocks[specifier]), shortCircuit: true } : nextResolve(specifier, context);
 } });
 const { getMenu } = await import("../src/modules/catalog/menu.ts");
+const { ItemPromotions } = await import("../src/modules/promotions/item-promotions.tsx");
 const uuid = n => `58c4e858-06d8-4674-9979-${String(n).padStart(12, "0")}`;
 function entry(n, kind, data = {}) {
   return { id: uuid(n), kind, name: `Registro ${n}`, published: true, active: true, archivedAt: null, position: n,
@@ -75,6 +78,20 @@ test("la lasaña solo aparece en sus días y se oculta también al desactivar su
   assert.equal(dish(await menuAt("04"), 15), undefined);
   control.published = true; control.options.hideOutside = false; control.options.method = "notice";
   assert.ok(dish(await menuAt("02"), 15), "Desmarcar el control de visibilidad recupera el platillo");
+});
+
+test("el detalle solo presenta promociones de su platillo y respeta las exclusiones", async () => {
+  setup();
+  const menu = await menuAt("02");
+  const renderPromotions = id => renderToStaticMarkup(createElement(ItemPromotions, {
+    offers: dish(menu, id).offers, unit: dish(menu, id).priceCents, amount: String,
+  }));
+  assert.match(renderPromotions(10), /Miércoles clásicas/);
+  assert.doesNotMatch(renderPromotions(10), /Miércoles especiales/);
+  assert.match(renderPromotions(11), /Miércoles especiales/);
+  assert.doesNotMatch(renderPromotions(11), /Miércoles clásicas/);
+  assert.equal(renderPromotions(12), "", "La limonada no muestra promociones de pizzas");
+  assert.equal(menu.promotions.length, 2, "Los banners generales conservan ambas promociones");
 });
 
 test("el menú respeta fechas, hora local y fin exclusivo de la promoción", async () => {

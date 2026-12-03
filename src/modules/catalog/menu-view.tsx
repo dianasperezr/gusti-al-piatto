@@ -592,7 +592,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
             {!!detailItem.ingredients?.length && <div><h3>Ingredientes</h3><p>{detailItem.ingredients.join(", ")}</p></div>}
             {detailItem.components.length > 0 && <div><h3>Incluye</h3><ul>{detailItem.components.map(component =>
               <li key={component.id}>{component.quantity} × {component.name}</li>)}</ul></div>}
-            <ItemPromotions offers={detailItem.offers} amount={amount => price(convertCents(amount, menu.base, currency, menu.rate, menu.money))} />
+            <ItemPromotions offers={detailItem.offers} unit={detailItem.priceCents} amount={amount => price(convertCents(amount, menu.base, currency, menu.rate, menu.money))} />
             {detailItem.groups.length > 0
               ? <ItemOptions key={detailItem.id} item={detailItem} currency={currency} base={menu.base} rate={menu.rate} money={menu.money}
                 disabled={!cartEnabled || !detailItem.available} onAdd={picks => add(detailItem, picks)} />

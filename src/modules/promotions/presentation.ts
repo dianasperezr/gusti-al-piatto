@@ -1,4 +1,14 @@
-import type { Offer } from "./offer-pricing.ts";
+import { applyOffers, isDiscountOffer, type Offer } from "./offer-pricing.ts";
+
+export function primaryItemPromotion(offers: Offer[], unit: number) {
+  const discounts = offers.filter(isDiscountOffer);
+  const candidates = discounts.length ? discounts : offers;
+  const savingPerUnit = (offer: Offer) => {
+    const quantity = offer.minimum;
+    return (unit * quantity - applyOffers(unit, quantity, [offer]).total) / quantity;
+  };
+  return [...candidates].sort((a, b) => b.priority - a.priority || savingPerUnit(b) - savingPerUnit(a) || a.id.localeCompare(b.id))[0];
+}
 
 export function promotionTitle(offer: Pick<Offer, "method" | "minimum" | "amount">) {
   if (offer.method === "multibuy") return `${offer.minimum}×${offer.amount} · Lleva ${offer.minimum} y paga ${offer.amount}`;

@@ -108,6 +108,8 @@ El 2×1 y el 3×2 reúnen unidades del mismo platillo, aunque tengan variantes d
 
 Un platillo con promoción vigente muestra **Promoción disponible**; pulsarla abre el detalle con el beneficio, alcance y condiciones. El carrito muestra el ahorro y el servidor vuelve a calcularlo al revisar y confirmar.
 
+El detalle muestra una sola promoción entre las que corresponden al platillo, respetando las exclusiones. Si coinciden varias, presenta un descuento antes que un aviso informativo o de disponibilidad; elige la mayor prioridad y después el mayor ahorro por unidad al cumplir la cantidad mínima de cada promoción. Los empates se resuelven por ID. Esta selección solo afecta al detalle: los banners conservan las promociones vigentes y el carrito calcula el descuento según la cantidad pedida y las reglas de acumulación existentes.
+
 **Mostrar estos platillos solo mientras esta promoción esté vigente** permite ocultarlos fuera de sus fechas/días/horas o al desactivar o pasar a borrador la promoción. Requiere una selección específica y se activa automáticamente en el tipo **Disponibilidad de platillos por días**. Si hay varias reglas de visibilidad para el mismo platillo basta con que una esté vigente. Archivar/eliminar la regla, o desmarcar esa opción en otro tipo de promoción, retira esa restricción. Las promociones normales que no tienen esta casilla dejan el platillo visible a precio regular. Los artículos ocultos no pueden confirmarse desde un carrito antiguo.
 
 ## Rendimiento y controles de seguridad

@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { promotion, matchesPromotion, visibleDuringPromotions } from "../src/modules/promotions/rules.ts";
 import { applyOffers } from "../src/modules/promotions/offer-pricing.ts";
+import { primaryItemPromotion } from "../src/modules/promotions/presentation.ts";
 import { quoteCart } from "../src/modules/catalog/pricing.ts";
 const { ItemPromotions } = await import("../src/modules/promotions/item-promotions.tsx");
 const offer = (minimum = 2, amount = 1) => ({ id: "promo", name: `${minimum}×${amount}`, ...promotion.parse({ method: "multibuy", minimum, amount }) });
@@ -66,6 +67,30 @@ test("el servidor rechaza promociones inconsistentes y ocultamiento global", () 
 
 test("el detalle explica el beneficio, alcance, exclusiones y adicionales", () => {
   const html = renderToStaticMarkup(createElement(ItemPromotions, { offers: [{ ...offer(3, 2), name: "Miércoles de pizzas",
-    scopeLabel: "Aplica en: Pizzas. Excepto: Clásicas", restrictions: "Válido en restaurante" }], amount: value => String(value) }));
+    scopeLabel: "Aplica en: Pizzas. Excepto: Clásicas", restrictions: "Válido en restaurante" }], unit: 12000, amount: value => String(value) }));
   for (const text of ["Promoción disponible", "3×2", "Lleva 3 y paga 2", "Excepto: Clásicas", "mismo platillo", "adicionales se cobran aparte", "Válido en restaurante", "No acumulable"]) assert.ok(html.includes(text), text);
+});
+
+test("el detalle muestra una sola promoción aunque haya copias aplicables al platillo", () => {
+  const original = { ...offer(), id: "a", name: "Descuento original", method: "percent", minimum: 1, amount: 10 };
+  const copy = { ...original, id: "b", name: "Descuento duplicado" };
+  for (const offers of [[original, copy], [copy, original]]) {
+    const html = renderToStaticMarkup(createElement(ItemPromotions, { offers, unit: 12000, amount: String }));
+    assert.match(html, /Descuento original/);
+    assert.doesNotMatch(html, /Descuento duplicado/);
+    assert.equal((html.match(/<article>/g) ?? []).length, 1);
+    assert.equal(offers.length, 2, "La selección visual conserva las promociones del carrito");
+    assert.equal(applyOffers(12000, 1, offers).total, 10800);
+  }
+});
+
+test("la promoción del detalle prioriza descuentos, prioridad y ahorro por unidad al cumplir el mínimo", () => {
+  const percent = { ...offer(), id: "percent", method: "percent", minimum: 1, amount: 10 };
+  const notice = { ...offer(), id: "notice", method: "notice", priority: 999 };
+  assert.equal(primaryItemPromotion([percent, offer(), notice], 12000).id, "promo", "El 2×1 aparece antes de reunir dos unidades");
+  assert.equal(primaryItemPromotion([offer(3, 2), { ...percent, amount: 40 }], 12000).id, "percent");
+  assert.equal(primaryItemPromotion([offer(), { ...percent, priority: 1 }], 12000).id, "percent");
+  assert.equal(primaryItemPromotion([{ ...offer(), method: "price", amount: 15000 }, percent], 12000).id, "promo");
+  assert.equal(primaryItemPromotion([notice], 12000).id, "notice");
+  assert.equal(primaryItemPromotion([], 12000), undefined);
 });
