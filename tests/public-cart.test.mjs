@@ -100,7 +100,7 @@ test("el selector muestra la foto de cada opción sin cambiar su selección ni a
 });
 
 test("la presentación pública usa los textos y foto editables sin insertar un bloque oculto antes de contacto", () => {
-  const story = { ...emptySection("58c4e858-06d8-4674-9979-69b4eca168ba", "story"), title: "Nuestra cocina",
+  const story = { ...emptySection("58c4e858-06d8-4674-9979-69b4eca168ba", "info"), title: "Nuestra cocina",
     description: "Texto editado en diseño", eyebrow: "Hecho en casa", button: "Conócenos", url: "https://example.com/cocina",
     assets: [{ src: "/media/foto-prueba", video: false }] };
   const contactSection = { ...emptySection("58c4e858-06d8-4674-9979-69b4eca168bb", "contact"), assets: [] };
@@ -111,7 +111,61 @@ test("la presentación pública usa los textos y foto editables sin insertar un 
   assert.match(html, /Hecho en casa/);
   assert.match(html, /href="https:\/\/example.com\/cocina"/);
   assert.match(html, /src="\/media\/foto-prueba"/);
-  assert.equal((html.match(/class="restaurant-story"/g) ?? []).length, 1);
+  assert.equal((html.match(/class="restaurant-story /g) ?? []).length, 1);
   const removed = renderMenu({ ...menu, visual: { style, sections: [contactSection] } });
   assert.doesNotMatch(removed, /restaurant-story/);
+});
+
+test("la galería no muestra acciones, contacto enlaza teléfonos y correo y el pie es una línea segura", () => {
+  const make = (n, type) => ({ ...emptySection(`58c4e858-06d8-4674-9979-${String(n).padStart(12, "0")}`, type), assets: [] });
+  const gallery = { ...make(1, "gallery"), button: "Botón eliminado", url: "https://example.com/galeria" };
+  const contactSection = { ...make(2, "contact"), useGlobalContact: false, contactLinks: [
+    { label: "Correo", url: "mailto:hola@example.com" }, { label: "55 1234 5678", url: "tel:+525512345678" }] };
+  const footer = { ...make(3, "footer"), footerText: "Gusti · [Privacidad](/privacidad) · <script>alert(1)</script>" };
+  const html = renderMenu({ ...menu, contact: { ...contact, instagram: "https://example.com/instagram" },
+    visual: { style: { headerStyle: "photo", navigation: "none" }, sections: [gallery, contactSection, footer] } });
+  assert.doesNotMatch(html, /Botón eliminado|example.com\/instagram/);
+  assert.match(html, /section-grid component-gallery/);
+  assert.match(html, /href="mailto:hola@example.com"/);
+  assert.match(html, /href="tel:\+525512345678"/);
+  assert.match(html, /footer-line">Gusti · <a href="\/privacidad">Privacidad<\/a>/);
+  assert.match(html, /&lt;script&gt;/);
+  assert.doesNotMatch(html, /<script>alert/);
+});
+
+test("los estilos y botones de una sección no alteran las otras ni habilitan platillos no disponibles", () => {
+  const info = { ...emptySection("58c4e858-06d8-4674-9979-69b4eca168ba", "info"), assets: [], showButton: false, button: "No mostrar",
+    appearance: { background: "#123456", primary: "", secondary: "", titleFont: "modern", bodyFont: "inherit", detailFont: "inherit", buttonFont: "inherit" } };
+  const catalog = { ...emptySection("58c4e858-06d8-4674-9979-69b4eca168bb", "catalog"), assets: [] };
+  const html = renderMenu({ ...menu, items: [{ ...product, available: false }], visual: {
+    style: { headerStyle: "photo", navigation: "none" }, sections: [info, catalog] } });
+  assert.doesNotMatch(html, /No mostrar|aria-label="Elegir variantes de/);
+  assert.equal((html.match(/--section-background:#123456/g) ?? []).length, 1);
+  assert.equal((html.match(/--section-title-font:Arial/g) ?? []).length, 1);
+  assert.match(html, /Pizza de prueba/);
+});
+
+test("una sección de subcategoría conserva solo sus platillos y respeta su disponibilidad", () => {
+  const section = { ...emptySection("58c4e858-06d8-4674-9979-69b4eca168ba", "catalog"), categoryId: "clasicas", assets: [] };
+  const value = { ...menu, categories: [{ id: "pizzas", name: "Pizzas", description: "", media: null }], items: [
+    { ...product, name: "Pizza clásica", categoryId: "pizzas", subcategoryId: "clasicas", available: false },
+    { ...product, id: "otra", name: "Pizza especial", categoryId: "pizzas", subcategoryId: "especiales" },
+  ], visual: { style: { headerStyle: "photo", navigation: "horizontal", categoryNavigation: true }, sections: [section] } };
+  const html = renderMenu(value);
+  assert.match(html, /Pizza clásica/);
+  assert.match(html, /No disponible/);
+  assert.doesNotMatch(html, /Pizza especial|Elegir variantes de Pizza clásica/);
+  const daily = renderMenu({ ...value, visual: { ...value.visual, sections: [{ ...section, type: "daily" }] } });
+  assert.doesNotMatch(daily, /Pizza clásica|Pizza especial/);
+});
+
+test("las variantes de información conservan fotografía y enlace de respaldo salvo solo texto", () => {
+  const info = { ...emptySection("58c4e858-06d8-4674-9979-69b4eca168ba", "info"), assets: [] };
+  const catalog = { ...emptySection("58c4e858-06d8-4674-9979-69b4eca168bb", "catalog"), assets: [] };
+  for (const variant of ["default", "split", "reverse", "banner", "text"]) {
+    const html = renderMenu({ ...menu, visual: { style: { headerStyle: "photo", navigation: "none" }, sections: [{ ...info, variant }, catalog] } });
+    assert.match(html, new RegExp(`href="#${catalog.id}"[^>]*>Explorar el menú`));
+    if (variant === "text") assert.doesNotMatch(html, /pasta\.webp/);
+    else assert.match(html, /pasta\.webp/);
+  }
 });

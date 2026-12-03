@@ -17,6 +17,7 @@ export type CatalogItem = {
   media: PublicMedia | null;
   gallery: PublicMedia[];
   categoryId: string | null;
+  subcategoryId?: string | null;
   subcategory: string | null;
   priceCents: number;
   available: boolean;

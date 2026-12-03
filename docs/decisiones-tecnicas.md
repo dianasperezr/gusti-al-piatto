@@ -93,6 +93,15 @@ Se compararon dos compilaciones de producción en loopback contra PostgreSQL loc
 
 La prueba mide la respuesta HTTP del servidor. Quedan por medir LCP, INP y CLS en un navegador en el VPS, con red móvil y con la biblioteca real.
 
+## Secciones reutilizables y estilos heredados
+
+- El diseño se normaliza a versión 3 al leerlo, sin escritura automática ni migración SQL. `banner` pasa a `hero` con variante apilada y `story` a `info` con imagen a la izquierda y la fotografía de respaldo original. Se conservan ID, contenido, archivos, posición y visibilidad. La incorporación histórica del bloque anterior a contacto se aplica solo a versión 1; no reaparece tras eliminarlo en versiones posteriores.
+- `hero` e `info` ofrecen variantes de presentación. La galería se normaliza a cuadrícula y retira texto, destino y visibilidad del botón tanto en el contrato Zod como en la vista pública. El editor presenta únicamente las propiedades aplicables.
+- Cada sección guarda excepciones opcionales de fondo, principal, secundario y tipografías por elemento. Los valores vacíos o `inherit` usan el tema y los ajustes globales; las variables CSS se aplican dentro del ámbito de la sección. Se preservan la composición inicial, las imágenes de respaldo y las preferencias de catálogo existentes. Los textos decorativos de portada son editables y se pueden ocultar.
+- Contacto mantiene dirección y horarios vinculados al restaurante y admite una lista local de enlaces, además de los teléfonos y redes globales opcionales. Un botón personalizado anterior pasa a esa lista. El pie guarda una línea con enlaces `[texto](destino)`; React renderiza texto y anclas, sin `dangerouslySetInnerHTML`. Zod valida protocolos HTTP(S), rutas internas, anclas, correo y teléfono, y rechaza enlaces ejecutables.
+- El borrador, la publicación, la autenticación, la auditoría y las validaciones multimedia reutilizan el flujo existente. La clave de caché pública cambia a `public-menu-v6` para no servir estructuras antiguas sin los nuevos valores predeterminados. El servicio de catálogo conserva la evaluación de horarios, promociones y componentes de paquetes, y el checkout mantiene sus comprobaciones independientes.
+- El filtro de categoría de una sección admite también subcategorías por su ID. Se intersecta con la navegación y con los platillos ya filtrados por el servidor; seleccionar la categoría principal en la navegación no amplía el alcance configurado de la sección.
+
 ## Estados del catálogo y retirada de destacados
 
 - Se conservan los campos internos `published`, `active` y `archivedAt` para no romper las consultas, la sincronización ni las reglas de promociones existentes. El panel presenta tres estados excluyentes: Activo (`true/true`), Borrador (`false/true`) y Desactivado (`false/false`). Al leer un registro antiguo, `active: false` prevalece sobre `published`. La migración no activa ni despublica registros.

@@ -36,3 +36,8 @@
 .visual-presentations .button { flex: 1 1 7rem; justify-content: start; text-align: start; }
 .visual-presentations .button[aria-pressed="true"] { border-color: var(--green); background: #e7ecdf; }
 .visual-global summary { font-weight: 700; }
+.section-style-fields { border-top: 1px solid var(--outline); padding-top: 1rem; }
+.section-style-fields summary { cursor: pointer; font-weight: 700; }
+.section-style-fields > *, .section-contact-link { margin-bottom: .85rem; }
+.section-contact-link { display: grid; gap: .6rem; padding: .85rem; background: #f5f7f2; border-radius: .5rem; }
+.section-contact-link .button { justify-self: start; }

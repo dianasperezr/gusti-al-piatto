@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -14,13 +13,14 @@ import { cartIdentity, parseCart, type Cart } from "../orders/cart";
 import type { QuoteReply } from "../orders/checkout";
 import { defaultFulfillment, fulfillment as fulfillmentSchema } from "../orders/checkout";
 import { FulfillmentFields } from "../orders/fulfillment-fields";
-import { defaultCatalogPresentation, sectionControls, sectionTitle, type VisualSection } from "../appearance/layout-schema";
+import { defaultCatalogPresentation, inlineSectionLinks, safeSectionLink, sectionControls, sectionTitle, type VisualSection } from "../appearance/layout-schema";
 import { ArrowLeft, Clock3, GlassWater, Leaf, MapPin, MessageCircle, Minus, Package, Plus, Search, ShoppingBag, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { MenuData } from "./menu";
 import { formatPrice, unitCents, quoteCart, convertCents, itemMediaList, previewMedia, type CatalogItem, type Currency, type PublicMedia } from "./pricing";
 import "./menu-theme.css";
 import "./promotion-cards.css";
+import "./section-theme.css";
 import { AnnouncementPopup } from "@/modules/announcements/popup";
 
 const cartKey = "gusti-cart-v1";
@@ -28,6 +28,7 @@ const empty = "{}";
 const cartEvent = "gusti-cart-change";
 const uncategorized = "sin-categoria";
 const menuAssets = "/gusti-menu";
+const sectionFonts = { classic: 'Georgia, "Times New Roman", serif', modern: "Arial, Helvetica, sans-serif", editorial: '"Palatino Linotype", "Book Antiqua", Palatino, serif' };
 const searchText = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 const ItemOptions = dynamic(() => import("./item-options").then(module => module.ItemOptions), {
   loading: () => <p role="status">Cargando opciones…</p>,
@@ -321,10 +322,14 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
     id: uncategorized, name: menu.categories.length ? "Otros platillos" : "Platillos", description: "", media: null,
   }].filter(category => productsByCategory.has(category.id));
 
+  const matchesCategory = (item: CatalogItem, id: string) => !id || (item.categoryId ?? uncategorized) === id || item.subcategoryId === id;
+  const sectionHasCategory = (section: VisualSection, id: string) => !section.categoryId || section.categoryId === id
+    || (productsByCategory.get(id) ?? []).some(item => item.subcategoryId === section.categoryId);
+
   function catalog(categoryId = "", limit = Infinity, anchorFor: (id: string) => boolean = () => true,
-    presentation: Pick<VisualSection, "layout" | "autoplay" | "autoplaySeconds"> = defaultCatalogPresentation) {
-    const groups = categories.filter(group => !categoryId || group.id === categoryId).flatMap(group => {
-      const items = (productsByCategory.get(group.id) ?? []).filter(item => !search || searchText(
+    presentation: Pick<VisualSection, "layout" | "autoplay" | "autoplaySeconds"> = defaultCatalogPresentation, scopeId = "") {
+    const groups = categories.flatMap(group => {
+      const items = (productsByCategory.get(group.id) ?? []).filter(item => matchesCategory(item, categoryId) && matchesCategory(item, scopeId)).filter(item => !search || searchText(
         [item.name, item.description, item.details, group.name, item.subcategory, ...(item.ingredients ?? [])].join(" "),
       ).includes(search)).slice(0, limit);
       if (!items.length) return [];
@@ -368,7 +373,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
   const integrated = navigation && style.headerStyle === "integrated";
   const menuTabs = !style || navigation && !integrated && ["horizontal", "tabs"].includes(style.navigation);
   const visualCatalogs = menu.visual?.sections.filter(section => section.type === "catalog") ?? [];
-  const activeCategories = style ? categories.filter(category => visualCatalogs.some(section => !section.categoryId || section.categoryId === category.id)) : categories;
+  const activeCategories = style ? categories.filter(category => visualCatalogs.some(section => sectionHasCategory(section, category.id))) : categories;
   const categoryButtons = menuTabs || navigation && style.navigation === "tabs";
   const selectedTab = !search && categoryButtons && activeCategories.some(category => category.id === tabCategory) ? tabCategory : "";
   const menuAnchor = visualCatalogs[0]?.id ?? "menu-digital";
@@ -394,38 +399,68 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
   </div>;
   const outsideHours = ordersEnabled && !canOrder && <p className="empty-menu">{menu.contact.outsideText || "El restaurante está fuera de su horario de pedidos."}</p>;
 
+  function sectionStyle(section?: VisualSection): CSSProperties {
+    if (!section) return {};
+    const appearance = section.appearance;
+    const background = appearance.background || style?.background || menu.appearance.background;
+    const primary = appearance.primary || style?.primary || menu.appearance.accent;
+    const secondary = appearance.secondary || style?.secondary || "#56603b";
+    return {
+      "--section-background": appearance.background || undefined,
+      "--section-ink": appearance.background ? contrastingInk(background, "#29291f") : undefined,
+      "--section-detail-color": appearance.secondary ? contrastingInk(background, secondary) : undefined,
+      "--section-footer-link": appearance.primary ? contrastingInk(appearance.background || "#292d23", primary) : undefined,
+      "--information-background": appearance.secondary ? "color-mix(in srgb, var(--restaurant-secondary) 12%, var(--restaurant-background))" : undefined,
+      "--restaurant-background": background, "--restaurant-accent": primary, "--restaurant-secondary": secondary,
+      "--restaurant-ink": contrastingInk(background, "#29291f"), "--restaurant-muted": contrastingInk(background, "#605f55"),
+      "--restaurant-accent-ink": contrastingInk(primary, "#fff8eb"), "--restaurant-accent-text": contrastingInk(background, primary),
+      "--restaurant-secondary-ink": contrastingInk(secondary, "#fff5d8"),
+      "--quiet": "var(--restaurant-muted)",
+      "--menu-line": "color-mix(in srgb, var(--restaurant-ink) 14%, var(--restaurant-background))",
+      ...Object.fromEntries((["titleFont", "bodyFont", "detailFont", "buttonFont"] as const).flatMap(key =>
+        appearance[key] === "inherit" ? [] : [["--section-" + key.replace("Font", "-font"), sectionFonts[appearance[key]]]])),
+    } as CSSProperties;
+  }
+
   function hero(title: string, description: string, asset = menu.cover, section?: VisualSection) {
-    const photo = !style || ["photo", "banner", "integrated"].includes(style.headerStyle);
+    const variant = section?.variant ?? "default";
+    const photo = variant === "text" ? false : variant !== "default" || !style || ["photo", "banner", "integrated"].includes(style.headerStyle);
     const cover = asset ?? { src: menuAssets + "/pizza.webp", video: false };
     const ctaUrl = section?.url || (!menu.visual || visualCatalogs.length > 0 ? "#" + menuAnchor : "");
-    return <><section className={"restaurant-hero" + (photo ? "" : " hero-plain")} id={section?.id}>
+    if (variant === "banner") return <section className="visual-section section-wide component-banner section-scope" id={section?.id} style={sectionStyle(section)}>
+      {section?.showDetails && section.eyebrow && <p className="eyebrow">{section.eyebrow}</p>}
+      {title && <h2 className="group-title">{title}</h2>}{description && <p>{description}</p>}
+      {asset && <div className="item-image section-cover"><ItemMedia media={asset} name={title} /></div>}
+      {section?.showButton && section.button && section.url && <a className="button" href={section.url}>{section.button}</a>}
+    </section>;
+    return <div className={"section-scope hero-scope variant-" + variant} style={sectionStyle(section)}><section className={"restaurant-hero" + (photo ? "" : " hero-plain")} id={section?.id}>
       <div className="hero-copy">
-        <span className="eyebrow">{menu.appearance.eyebrow === "Cocina italiana" || !menu.appearance.eyebrow ? "Pizza a la leña · Narvarte" : menu.appearance.eyebrow}</span>
+        {section?.showDetails !== false && <span className="eyebrow">{section?.eyebrow || (menu.appearance.eyebrow === "Cocina italiana" || !menu.appearance.eyebrow ? "Pizza a la leña · Narvarte" : menu.appearance.eyebrow)}</span>}
         <h1>{title || <>Del corazón<br />a la <em>mesa.</em></>}</h1>
         {description && <p>{description}</p>}
-        {ctaUrl && <a href={ctaUrl} className="hero-link">{section?.button || "Descubrir el menú"}</a>}
-        <span className="hero-location">{menu.name} · Ciudad de México</span>
+        {section?.showButton !== false && ctaUrl && <a href={ctaUrl} className="hero-link">{section?.button || "Descubrir el menú"}</a>}
+        {section?.showDetails !== false && <span className="hero-location">{section?.detail || `${menu.name} · Ciudad de México`}</span>}
       </div>
       {photo && <div className="hero-media">
         <ItemMedia media={cover} name={menu.name} hero />
-        {!cover.video && <div className="photo-note">El gusto de compartir<span>Hecho para disfrutarse juntos</span></div>}
+        {section?.showDetails !== false && !cover.video && (section?.imageTitle !== "" || section.imageDescription !== "") && <div className="photo-note">{section?.imageTitle ?? "El gusto de compartir"}<span>{section?.imageDescription ?? "Hecho para disfrutarse juntos"}</span></div>}
       </div>}
     </section>
-    <div className="restaurant-ribbon">
-      <span>Al horno de leña</span><span aria-hidden="true">✦</span><span>Del corazón a la mesa</span><span aria-hidden="true">✦</span><span>{menu.name}</span>
-    </div></>;
+    {section?.showDetails !== false && section?.ribbonText !== "" && <div className="restaurant-ribbon">
+      {section?.ribbonText !== undefined ? <span>{section.ribbonText}</span> : <><span>Al horno de leña</span><span aria-hidden="true">✦</span><span>Del corazón a la mesa</span><span aria-hidden="true">✦</span><span>{menu.name}</span></>}
+    </div>}</div>;
   }
   function story(section?: VisualSection & { assets?: PublicMedia[] }) {
     const title = section ? section.title : "Hoy se come con gusto.";
-    const asset = section?.assets?.[0] ?? { src: menuAssets + "/pasta.webp", video: false };
+    const asset = section?.assets?.[0] ?? (!section || section.defaultImage === "pasta" ? { src: menuAssets + "/pasta.webp", video: false } : null);
     const href = section?.url || (!menu.visual || visualCatalogs.length > 0 ? "#" + menuAnchor : "");
-    return <section className="restaurant-story" id={section?.id}>
-      <div className="story-photo"><ItemMedia media={asset} name={title} /></div>
+    return <section className={"restaurant-story section-scope variant-" + (section?.variant ?? "split") + (!asset ? " no-section-image" : "")} id={section?.id} style={sectionStyle(section)}>
+      {asset && section?.variant !== "text" && <div className="story-photo"><ItemMedia media={asset} name={title} /></div>}
       <div className="story-copy">
-        {(section?.eyebrow ?? "Para disfrutar a tu ritmo") && <p className="eyebrow">{section?.eyebrow ?? "Para disfrutar a tu ritmo"}</p>}
+        {section?.showDetails !== false && (section?.eyebrow ?? "Para disfrutar a tu ritmo") && <p className="eyebrow">{section?.eyebrow ?? "Para disfrutar a tu ritmo"}</p>}
         {title && <h2>{title}</h2>}
         {(section?.description ?? "De las entradas al último bocado de postre. Encuentra lo que se te antoja hoy.") && <p>{section?.description ?? "De las entradas al último bocado de postre. Encuentra lo que se te antoja hoy."}</p>}
-        {href && (section?.button ?? "Explorar el menú") && <a className="story-link" href={href} onClick={() => { if (!section?.url) selectCategory(""); }}>
+        {section?.showButton !== false && href && (section?.button ?? "Explorar el menú") && <a className="story-link" href={href} onClick={() => { if (!section?.url) selectCategory(""); }}>
           {section?.button ?? "Explorar el menú"}
         </a>}
       </div>
@@ -433,18 +468,21 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
   }
   function contact(title = "Tu próxima mesa.", section?: VisualSection) {
     const address = menu.contact.address;
-    return <section className="visit" id={section?.id ?? "visitanos"}>
-      <div><p className="eyebrow">Visítanos</p><h2>{title}</h2>{section?.description && <p>{section.description}</p>}
-        {address && <>
+    const useGlobal = section?.useGlobalContact !== false;
+    const phoneLink = "tel:" + menu.contact.phone.replace(/[^+\d]/g, "");
+    return <section className="visit section-scope" id={section?.id ?? "visitanos"} style={sectionStyle(section)}>
+      <div>{section?.showDetails !== false && <p className="eyebrow">{section?.eyebrow || "Visítanos"}</p>}<h2>{title}</h2>{section?.description && <p>{section.description}</p>}
+        {section?.showAddress !== false && address && <>
           <p>{address}</p>
           {!section?.url && <a className="hero-link" href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(address)} target="_blank" rel="noopener noreferrer"><MapPin size={17} aria-hidden="true" /> {section?.button || "Cómo llegar"}</a>}
         </>}
         {section?.url && <a href={section.url} className="hero-link">{section.button || "Cómo llegar"}</a>}
-        {menu.contact.phone && <p>{menu.contact.phone}</p>}
+        {useGlobal && menu.contact.phone && <p>{safeSectionLink(phoneLink) ? <a href={phoneLink}>{menu.contact.phone}</a> : menu.contact.phone}</p>}
         <div className="socials">
-          {menu.contact.instagram && <a href={menu.contact.instagram}>Instagram</a>}
-          {menu.contact.facebook && <a href={menu.contact.facebook}>Facebook</a>}
-          {menu.contact.whatsapp && !preview && <a href={"https://wa.me/" + menu.contact.whatsapp}>WhatsApp</a>}
+          {useGlobal && menu.contact.instagram && <a href={menu.contact.instagram}>Instagram</a>}
+          {useGlobal && menu.contact.facebook && <a href={menu.contact.facebook}>Facebook</a>}
+          {useGlobal && menu.contact.whatsapp && !preview && <a href={"https://wa.me/" + menu.contact.whatsapp}>WhatsApp</a>}
+          {section?.contactLinks.map((link, index) => <a className="hero-link" href={link.url} key={index}>{link.label}</a>)}
         </div>
       </div>
       <div className="visit-hours"><h3>Horario</h3>{menu.hours.length ? <dl>{menu.hours.map(day => <div key={day.id}>
@@ -454,24 +492,22 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
     </section>;
   }
   function footer(title = menu.name, section?: VisualSection) {
-    return <footer className="restaurant-footer" id={section?.id}>
-      <div className="menu-container">
-        <strong>{title}</strong><span>{section?.description || "Del corazón a la mesa"}</span>
-        {section?.button && section.url && <a href={section.url}>{section.button}</a>}
-        {!preview && <Link href="/admin">Administración</Link>}
-      </div>
+    const text = section?.footerText ?? `${title} · Del corazón a la mesa · [Administración](/admin)`;
+    return <footer className="restaurant-footer section-scope" id={section?.id} style={sectionStyle(section)}>
+      <p className="menu-container footer-line">{inlineSectionLinks(text).map((part, index) => part.url && safeSectionLink(part.url)
+        ? <a key={index} href={part.url}>{part.text}</a> : part.text)}</p>
     </footer>;
   }
   const visualSections = menu.visual?.sections.map(section => {
     const controls = sectionControls[section.type];
     const title = sectionTitle(section, menu.name);
     const categoryId = controls.category ? section.categoryId : "";
-    const items = menu.items.filter(item => !categoryId || item.categoryId === categoryId);
-    const catalogVisible = section.type !== "catalog" || !selectedTab || !categoryId || categoryId === selectedTab;
+    const items = menu.items.filter(item => matchesCategory(item, categoryId));
+    const catalogVisible = section.type !== "catalog" || !selectedTab || sectionHasCategory(section, selectedTab);
     const firstCatalog = section.id === visualCatalogs[0]?.id;
     if (section.type === "catalog" && !catalogVisible && !firstCatalog) return null;
-    if (section.type === "hero") return <div key={section.id}>{hero(title, section.description || menu.headline, section.assets[0] ?? menu.cover, section)}</div>;
-    if (section.type === "story") return <div key={section.id}>{story(section)}</div>;
+    if (section.type === "hero") return <div key={section.id}>{hero(title, section.variant === "default" ? section.description || menu.headline : section.description, section.assets[0] ?? (section.variant === "banner" ? null : menu.cover), section)}</div>;
+    if (section.type === "info" && section.variant !== "default") return <div key={section.id}>{story(section)}{section.variant !== "text" && section.assets.length > 1 && <div className="section-scope information-extra" style={sectionStyle(section)}>{gallery(section.assets.slice(1, section.limit), title)}</div>}</div>;
     if (section.type === "contact") return <div key={section.id}>{contact(title, section)}</div>;
     if (section.type === "footer") return <div key={section.id}>{footer(title, section)}</div>;
     const cards = (filter: (item: CatalogItem) => boolean) => {
@@ -488,19 +524,21 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
       </div>);
     };
     const content = {
-      catalog: () => catalogVisible && catalog(selectedTab || categoryId, section.limit, id => visualCatalogs.find(candidate => !candidate.categoryId || candidate.categoryId === id)?.id === section.id, section),
+      catalog: () => catalogVisible && catalog(selectedTab, section.limit, id => visualCatalogs.find(candidate => sectionHasCategory(candidate, id))?.id === section.id, section, categoryId),
       daily: () => cards(item => item.kind === "PRODUCT" && item.available),
       combos: () => cards(item => item.kind === "COMBO"),
       promotions: () => promotions(section.limit, section.promotionStyle),
       gallery: () => gallery(section.assets.filter(asset => !asset.video).slice(0, section.limit), title),
       videos: () => gallery(section.assets.filter(asset => asset.video).slice(0, section.limit), title),
-      banner: () => null,
-      info: () => gallery(section.assets.slice(0, section.limit), title),
+      info: () => gallery(section.assets.length ? section.assets.slice(0, section.limit)
+        : section.defaultImage === "pasta" ? [{ src: menuAssets + "/pasta.webp", video: false }] : [], title),
     };
     const cover = controls.media === "one" ? section.assets[0] : undefined;
-    return <section className={"visual-section section-" + (controls.layout ? section.layout : "wide") + " component-" + section.type} key={section.id} id={section.id}>
+    const buttonUrl = section.url || (section.type === "info" && visualCatalogs.length > 0 ? "#" + menuAnchor : "");
+    return <section className={"visual-section section-scope section-" + (section.type === "gallery" ? "grid" : controls.layout ? section.layout : "wide") + " component-" + section.type} key={section.id} id={section.id} style={sectionStyle(section)}>
+      {!firstCatalog && section.showDetails && section.eyebrow && <p className="eyebrow">{section.eyebrow}</p>}
       {firstCatalog ? <div className="menu-title"><div>
-        <span className="eyebrow">Elige tu antojo</span>
+        {section.showDetails && <span className="eyebrow">{section.eyebrow || "Elige tu antojo"}</span>}
         <h2>{catalogVisible ? title : "Nuestro menú"}</h2>
       </div>{menu.hours.length > 0 && contactAnchor && <a className="hours-link" href={"#" + contactAnchor}><Clock3 size={17} aria-hidden="true" /> Horarios</a>}</div>
         : title && <h2 className="group-title">{title}</h2>}
@@ -508,7 +546,8 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
       {catalogVisible && cover && <div className="item-image section-cover"><ItemMedia media={cover} name={title} /></div>}
       {firstCatalog && <>{outsideHours}{menuTools}</>}
       {content[section.type]()}
-      {catalogVisible && section.button && section.url && <a className="button" href={section.url}>{section.button}</a>}
+      {section.type !== "gallery" && section.showButton && catalogVisible && section.button && buttonUrl && <a className="button" href={buttonUrl}
+        onClick={() => { if (!section.url) selectCategory(""); }}>{section.button}</a>}
     </section>;
   });
   const background = style?.background ?? menu.appearance.background;
@@ -521,6 +560,9 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
       "--restaurant-secondary-ink": contrastingInk(secondary, "#fff5d8"), "--restaurant-ink": contrastingInk(background, "#29291f"),
       "--restaurant-muted": contrastingInk(background, "#605f55"), "--restaurant-accent-text": contrastingInk(background, accent),
       "--restaurant-paper-accent": contrastingInk("#fffdf8", accent),
+      "--information-background": background === "#f8f3e8" && secondary === "#56603b" ? "#e8e8d8" : "color-mix(in srgb, var(--restaurant-secondary) 12%, var(--restaurant-background))",
+      ...Object.fromEntries((["titleFont", "bodyFont", "detailFont", "buttonFont"] as const).flatMap(key =>
+        !style?.[key] || style[key] === "inherit" ? [] : [["--section-" + key.replace("Font", "-font"), sectionFonts[style[key]]]])),
     } as CSSProperties}>
       <a className="skip-menu button" href={"#" + menuAnchor}>Saltar al menú</a>
       {!preview && <AnnouncementPopup announcement={menu.announcement} />}

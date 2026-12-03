@@ -1,0 +1,39 @@
+/* Section overrides stay inside their own scope; the original theme supplies defaults. */
+.restaurant.menu-theme {
+  .section-scope { overflow-wrap: anywhere; font-family: var(--section-body-font, Arial, Helvetica, sans-serif); }
+  .section-scope :is(h1, h2, h3) { font-family: var(--section-title-font, var(--serif)); }
+  .section-scope :is(p, dl, input, select, .product-description) { font-family: var(--section-body-font, inherit); }
+  .section-scope :is(.eyebrow, .hero-location, .restaurant-ribbon, small, .photo-note span) { font-family: var(--section-detail-font, inherit); }
+  .section-scope .photo-note { font-family: var(--section-detail-font, var(--serif)); }
+  .section-scope :is(a, button) { font-family: var(--section-button-font, inherit); }
+  .section-scope:is(.visual-section, .visit, .information-extra) { background: var(--section-background, transparent); }
+  .section-scope.restaurant-story {
+    background: var(--section-background, var(--information-background));
+    color: var(--section-ink, var(--restaurant-ink));
+  }
+  .section-scope .story-copy > p:not(.eyebrow) { color: var(--restaurant-muted); white-space: pre-line; }
+  .section-scope .eyebrow, .section-scope .story-copy :is(.eyebrow, em) { color: var(--section-detail-color, var(--restaurant-accent-text)); }
+  .section-scope .story-link { color: var(--restaurant-accent-text); }
+  .section-scope.restaurant-footer { background: var(--section-background, #292d23); }
+  .section-scope.restaurant-footer .footer-line {
+    display: block;
+    text-align: center;
+    color: var(--section-ink, #ede9da);
+    white-space: normal;
+  }
+  .section-scope.restaurant-footer a { color: var(--section-footer-link, inherit); }
+  .socials { flex-wrap: wrap; }
+  .socials .hero-link { margin-top: .5rem; }
+  .section-scope.variant-text, .section-scope.no-section-image, .restaurant-story.variant-banner { grid-template-columns: minmax(0, 1fr); }
+  .restaurant-story.variant-banner .story-photo { min-height: clamp(18rem, 40vw, 32rem); }
+  .information-extra { padding: 1rem var(--menu-gutter); }
+  .section-scope.hero-scope.variant-text .restaurant-hero { grid-template-columns: minmax(0, 1fr); }
+  .section-scope.hero-scope.variant-text .hero-copy { grid-column: 1; }
+  .section-scope.component-banner { background: var(--section-background, var(--restaurant-background)); color: var(--restaurant-ink); }
+  @media (min-width: 901px) {
+    .restaurant-story.variant-reverse .story-photo { grid-column: 2; grid-row: 1; }
+    .restaurant-story.variant-reverse .story-copy { grid-column: 1; grid-row: 1; }
+    .hero-scope.variant-split .hero-media { grid-column: 1; grid-row: 1; }
+    .hero-scope.variant-split .hero-copy { grid-column: 2; grid-row: 1; }
+  }
+}

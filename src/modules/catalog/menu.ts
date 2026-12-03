@@ -42,7 +42,7 @@ async function readMenu(preview = false) {
   return { records, visual, assets };
 }
 
-const publicMenuData = unstable_cache(() => readMenu(), ["public-menu-v5"], { tags: [publicMenuTag], revalidate: 60 });
+const publicMenuData = unstable_cache(() => readMenu(), ["public-menu-v6"], { tags: [publicMenuTag], revalidate: 60 });
 const renderMenuData = cache(publicMenuData);
 
 export async function getMenu(date = new Date(), preview = false, fresh = false) {
@@ -118,7 +118,7 @@ export async function getMenu(date = new Date(), preview = false, fresh = false)
       description: record.description, details: data.details, ingredients: data.ingredients,
       nutrition: data.nutrition, groups: data.groups, components: [],
       media: describeMedia(record.media), gallery: record.gallery.flatMap(asset => describeMedia(asset.media) ?? []),
-      categoryId: record.categoryId, subcategory: sub?.record.name ?? null,
+      categoryId: record.categoryId, subcategoryId: record.subcategoryId, subcategory: sub?.record.name ?? null,
       priceCents: record.priceCents ?? 0,
       available: data.available && state.orderable && (parentBehavior?.orderable ?? true) && (subBehavior?.orderable ?? true),
       ...rankWith(state.behavior),
