@@ -1,3 +1,22 @@
+.menu-surround { min-height: 100dvh; }
+.menu-surround > .restaurant.menu-theme {
+  width: min(100%, 1360px);
+  min-height: 100dvh;
+  margin-inline: auto;
+}
+.menu-surround .restaurant.menu-theme :is(.menu-content, .visual-section, .visit, .menu-container) {
+  width: 100%;
+  max-width: none;
+}
+.menu-surround .restaurant.menu-theme .cart-page-dialog {
+  width: min(100%, 1360px);
+  margin-inline: auto;
+}
+@media (min-width: 1360px) {
+  .menu-surround :is(.cart-floating, .cart-feedback) { right: calc((100vw - 1360px) / 2 + 1rem); }
+  .menu-surround .skip-menu { left: calc((100vw - 1360px) / 2 + .6rem); }
+}
+
 /* Section overrides stay inside their own scope; the original theme supplies defaults. */
 .restaurant.menu-theme {
   .section-scope { overflow-wrap: anywhere; font-family: var(--section-body-font, Arial, Helvetica, sans-serif); }

@@ -55,6 +55,7 @@ export async function initialVisual(): Promise<{ layout: VisualLayout; published
       name: design?.name ?? "Gusti al piatto", description: design?.description ?? "La cocina italiana, servida a tu manera.",
       logoId: options?.logoId ?? "", coverId: design?.mediaId ?? "", primary: options?.accent ?? "#a94f2b",
       secondary: "#56603b", background: options?.background ?? "#f8f3e8",
+      outerBackground: "#000000",
       typography: "classic", icon: "utensils", headerStyle: "photo", fixedHeader: true, navigation: "horizontal",
       titleFont: "inherit", bodyFont: "inherit", detailFont: "inherit", buttonFont: "inherit",
       fixedNavigation: false, compactMobile: true, categoryNavigation: true,

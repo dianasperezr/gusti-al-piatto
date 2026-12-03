@@ -224,6 +224,8 @@ export function LayoutEditor({ initial, assets, categories, published }: {
               images={key === "logoId"} initial={knownAssets.filter(asset => asset.id === style[key])}
               selected={style[key] ? [style[key]] : []}
               onChange={(ids, items) => { rememberAssets(items); updateStyle(key, ids[0] ?? ""); }} />)}</div>
+            <p className="muted">El sitio público se centra en un marco de 1,360 px en escritorio y se adapta al ancho disponible en móvil.</p>
+            <label>Fondo exterior del sitio<input type="color" value={style.outerBackground} onChange={event => updateStyle("outerBackground", event.target.value)} /><small>Color alrededor del marco del menú. Predeterminado: negro.</small></label>
             <div className="field-grid">{(["primary", "secondary", "background"] as const).map(key => <label key={key}>{({ primary: "Color principal", secondary: "Color secundario", background: "Fondo" })[key]}
               <input type="color" value={style[key]} onChange={event => updateStyle(key, event.target.value)} />
             </label>)}</div>

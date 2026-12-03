@@ -554,6 +554,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
   const accent = style?.primary ?? menu.appearance.accent;
   const secondary = style?.secondary ?? "#56603b";
   return (
+    <div className="menu-surround" style={{ backgroundColor: style?.outerBackground ?? "#000000" }}>
     <div className={`restaurant menu-theme header-${style?.headerStyle ?? "photo"} type-${style?.typography ?? "classic"}${style?.compactMobile ? " nav-mobile-compact" : ""}${style?.fixedNavigation ? " nav-fixed" : ""}`} style={{
       "--restaurant-accent": accent, "--restaurant-background": background, "--restaurant-secondary": secondary,
       "--restaurant-accent-ink": contrastingInk(accent, "#fff8eb"),
@@ -745,6 +746,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
         </div>
       </dialog>
       <div role="status" aria-live="polite" className={notice ? "cart-feedback" : "sr-only"} key={feedbackSequence}>{notice || count + " artículos en el pedido"}</div>
+    </div>
     </div>
   );
 }

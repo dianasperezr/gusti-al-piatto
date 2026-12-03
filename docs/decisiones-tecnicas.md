@@ -95,6 +95,8 @@ La prueba mide la respuesta HTTP del servidor. Quedan por medir LCP, INP y CLS e
 
 ## Secciones reutilizables y estilos heredados
 
+- El menú y la vista previa comparten un marco centrado con ancho máximo de 1,360 px y ancho fluido en pantallas menores. Un contenedor exterior independiente guarda el fondo en `style.outerBackground`, validado como color hexadecimal y con negro como valor compatible para diseños anteriores. Las secciones usan todo el marco conservando sus márgenes internos; el pedido y los controles flotantes se alinean con él. No modifica el ancho del panel administrativo ni requiere migración SQL.
+
 - El diseño se normaliza a versión 3 al leerlo, sin escritura automática ni migración SQL. `banner` pasa a `hero` con variante apilada y `story` a `info` con imagen a la izquierda y la fotografía de respaldo original. Se conservan ID, contenido, archivos, posición y visibilidad. La incorporación histórica del bloque anterior a contacto se aplica solo a versión 1; no reaparece tras eliminarlo en versiones posteriores.
 - `hero` e `info` ofrecen variantes de presentación. La galería se normaliza a cuadrícula y retira texto, destino y visibilidad del botón tanto en el contrato Zod como en la vista pública. El editor presenta únicamente las propiedades aplicables.
 - Cada sección guarda excepciones opcionales de fondo, principal, secundario y tipografías por elemento. Los valores vacíos o `inherit` usan el tema y los ajustes globales; las variables CSS se aplican dentro del ámbito de la sección. Se preservan la composición inicial, las imágenes de respaldo y las preferencias de catálogo existentes. Los textos decorativos de portada son editables y se pueden ocultar.

@@ -176,6 +176,8 @@ En **Exportaciones**, crea o edita una plantilla y elige su contenido, formato y
 
 ## Constructor visual y monedas
 
+El menú público usa un marco centrado de **1,360 px** en escritorio, compartido por encabezado, portada, secciones y pie. En pantallas menores ocupa el ancho disponible. En **Diseño del sitio → Configuración general → Fondo exterior del sitio** puedes cambiar el color que rodea ese marco; inicialmente es negro. Guarda y publica el diseño para aplicarlo. El fondo interior y los fondos de cada sección se configuran por separado.
+
 En la sección **Promociones** del diseño, **Estilo de los banners de promociones** permite elegir Tarjeta (imagen arriba), Horizontal (imagen al lado) o Cartel (imagen protagonista). Las imágenes conservan su proporción y se muestran completas, sin recortes. En móvil el texto queda debajo. Guarda el borrador y publica el diseño para aplicar el estilo.
 
 Cuando una sección muestra varias promociones vigentes, sus banners aparecen en una fila horizontal: dos visibles en escritorio y tablet, y desplazamiento lateral para consultar los demás o navegar en móvil. Una sola promoción conserva su presentación anterior. Se respetan la programación y el límite de elementos configurados.

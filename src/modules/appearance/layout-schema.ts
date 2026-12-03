@@ -85,6 +85,7 @@ function normalizeSection(input: unknown) {
 export const visualSettings = z.object({
   name: text.min(1), description: paragraphs, logoId: asset, coverId: asset,
   primary: color, secondary: color, background: color,
+  outerBackground: color.default("#000000"),
   typography: z.enum(["classic", "modern", "editorial"]),
   titleFont: inheritedFont, bodyFont: inheritedFont, detailFont: inheritedFont, buttonFont: inheritedFont,
   icon: z.enum(["utensils", "leaf", "none"]),
