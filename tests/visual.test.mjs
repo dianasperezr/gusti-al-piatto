@@ -4,6 +4,12 @@ import { randomUUID } from "node:crypto";
 import { emptySection, readVisualLayout, sectionTitle, visualLayout, visualSection } from "../src/modules/appearance/layout-schema.ts";
 import { monetarySettings } from "../src/modules/currencies/settings.ts";
 
+test("las secciones destacadas heredadas conservan contenido y presentación como catálogo", () => {
+  const section = { ...emptySection(randomUUID(), "catalog"), type: "featured", title: "Selección de la casa", description: "Nuestra selección",
+    media: [randomUUID()], categoryId: randomUUID(), layout: "list", limit: 5 };
+  assert.deepEqual(visualSection.parse(section), { ...section, type: "catalog" });
+});
+
 test("el borrador permite componentes predefinidos y rechaza URLs con código", () => {
   const section = emptySection(randomUUID(), "banner");
   const style = {

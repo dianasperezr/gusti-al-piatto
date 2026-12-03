@@ -12,7 +12,6 @@ export const promotion = z.object({
   exclusions: uuidList.default([]),
   hideOutside: z.boolean().default(false),
   stacking: z.boolean().default(false),
-  banner: z.boolean().default(false),
   restrictions: z.string().trim().max(600).default(""),
 }).refine(value => value.method !== "percent" || value.amount > 0 && value.amount <= 100,
 "El porcentaje debe estar entre 1 y 100.")

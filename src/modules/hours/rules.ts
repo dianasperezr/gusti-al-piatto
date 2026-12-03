@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { uuidList } from "../products/options.ts";
 
-export const behaviors = ["normal", "featured", "last", "hidden", "unavailable"] as const;
+export const behaviors = ["normal", "last", "hidden", "unavailable"] as const;
 export type Behavior = typeof behaviors[number];
 export const daysOfWeek = z.array(z.number().int().min(0).max(6)).max(7);
 export const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);

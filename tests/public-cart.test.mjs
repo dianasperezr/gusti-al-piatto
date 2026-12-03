@@ -20,15 +20,18 @@ const menu = { visual: null, name: "Prueba", headline: "", cover: null, logo: ""
   categories: [], items: [product, { ...product, id: "58c4e858-06d8-4674-9979-69b4eca168bb", name: "Agua", groups: [] }], promotions: [], hours: [], sections: [] };
 const renderMenu = value => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: {} }, createElement(MenuView, { menu: value })));
 
-test("el menú permite elegir variantes y agregar al carrito con WhatsApp desactivado o sin configurar", () => {
+test("el menú permite elegir variantes y agregar a mi pedido con WhatsApp desactivado o sin configurar", () => {
   const html = renderMenu(menu);
   assert.match(html, /aria-label="Elegir variantes de Pizza de prueba"/);
-  assert.match(html, /aria-label="Agregar Agua al carrito"/);
-  assert.match(html, /aria-label="Carrito, 0 artículos"/);
+  assert.match(html, /aria-label="Agregar Agua a mi pedido"/);
+  assert.match(html, /aria-label="Pedido, 0 artículos"/);
+  assert.match(html, /Tu pedido/);
+  assert.match(html, /Tu pedido está vacío\./);
+  assert.match(html, /Vaciar pedido/);
   assert.match(html, /El envío de pedidos por WhatsApp está desactivado/);
 });
 
-test("la tarjeta permite abrir la promoción disponible sin exigir unidades en el carrito", () => {
+test("la tarjeta permite abrir la promoción disponible sin exigir unidades en el pedido", () => {
   const html = renderMenu({ ...menu, items: [{ ...product, offers: [{ id: "promo", name: "Pizzas", method: "multibuy", minimum: 3, amount: 2, priority: 0, stacking: false, targets: [] }] }] });
   assert.match(html, /aria-label="Ver promoción disponible de Pizza de prueba"/);
   assert.match(html, />Promoción disponible<\/button>/);
@@ -42,7 +45,7 @@ test("el diseño inicial muestra los platillos en un carrusel manual sin tener q
   assert.match(html, /Platillos siguientes de Platillos/);
   assert.doesNotMatch(html, /avance automático/);
   assert.match(html, /Elegir variantes de Pizza de prueba/);
-  assert.match(html, /Agregar Agua al carrito/);
+  assert.match(html, /Agregar Agua a mi pedido/);
 });
 
 test("el carrusel publicado separa categorías y permite volver a cuadrícula", () => {
@@ -61,12 +64,12 @@ test("el carrusel publicado separa categorías y permite volver a cuadrícula", 
   assert.match(grid, /class="menu-grid"/);
 });
 
-test("el horario de envío no oculta los controles del carrito pero la desactivación del carrito sí", () => {
+test("el horario de envío no oculta los controles del pedido pero la desactivación del pedido sí", () => {
   const closed = renderMenu({ ...menu, orderOpen: false, contact: { ...contact, ordering: true, whatsapp: "525555555555" } });
   assert.match(closed, /aria-label="Elegir variantes de Pizza de prueba"/);
-  assert.match(closed, /aria-label="Agregar Agua al carrito"/);
+  assert.match(closed, /aria-label="Agregar Agua a mi pedido"/);
   const disabled = renderMenu({ ...menu, contact: { ...contact, cartEnabled: false } });
-  assert.doesNotMatch(disabled, /aria-label="(?:Elegir variantes de|Agregar Agua al carrito)/);
+  assert.doesNotMatch(disabled, /aria-label="(?:Elegir variantes de|Agregar Agua a mi pedido)/);
   const unavailable = renderMenu({ ...menu, items: [{ ...product, available: false }] });
   assert.doesNotMatch(unavailable, /aria-label="Elegir variantes de/);
 });
@@ -79,10 +82,10 @@ test("el selector público muestra cada variante obligatoria, sus adicionales y 
   assert.match(html, /Tipo · Obligatorio/);
   assert.match(html, /name="Tamaño"[^>]*checked=""[^>]*value="Megagrande"/);
   assert.match(html, /45\.00/);
-  assert.match(html, /type="submit">Agregar al carrito/);
+  assert.match(html, /type="submit">Agregar a mi pedido/);
   const disabled = renderToStaticMarkup(createElement(ItemOptions, { ...props, disabled: true }));
   assert.match(disabled, /Megagrande/);
-  assert.match(disabled, /type="submit" disabled="">Agregar al carrito/);
+  assert.match(disabled, /type="submit" disabled="">Agregar a mi pedido/);
 });
 
 test("el selector muestra la foto de cada opción sin cambiar su selección ni adicional", () => {

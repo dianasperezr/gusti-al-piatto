@@ -77,13 +77,13 @@ try {
         { name: "Extras", min: 0, max: 1, choices: [{ name: "Parmesano extra", cents: 1800 }] },
       ] : [];
       await save({ id: id(10 + index), kind: "PRODUCT", name, slug: slug(name), description, priceCents,
-        categoryId: id(1 + category), position: index, featured: [2, 5, 8].includes(index), options: { available: true, groups } });
+        categoryId: id(1 + category), position: index, options: { available: true, groups } });
     }
     await save({ id: id(30), kind: "COMBO", name: "Cena italiana para dos", description: "Una pizza, una pasta y dos limonadas.",
       priceCents: 44900, options: { available: true, priceMode: "fixed" } });
     await tx.comboItem.createMany({ data: [[15, 1], [12, 1], [20, 2]].map(([product, quantity]) =>
       ({ comboId: id(30), productId: id(product), quantity })), skipDuplicates: true });
-    await save({ id: id(31), kind: "PROMOTION", name: "10% en pizzas", description: "Una muestra de descuento aplicado al carrito.",
+    await save({ id: id(31), kind: "PROMOTION", name: "10% en pizzas", description: "Una muestra de descuento aplicado al pedido.",
       options: { method: "percent", amount: 10, targets: [id(3)] } });
     await save({ id: id(32), kind: "HOURS", name: "Horario del restaurante", options: { opens: "12:00", closes: "22:00", mode: "restaurant" } });
     await save({ id: id(33), kind: "TEMPLATE", name: "Carta italiana", options: {

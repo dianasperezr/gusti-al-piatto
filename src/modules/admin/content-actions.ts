@@ -12,7 +12,7 @@ import { normalizeNumber } from "@/modules/orders/settings";
 import { convertCatalogCents } from "@/modules/catalog/pricing";
 import { cents, decimalCents, mapOptionAmounts, optionGroups, parseGroupFields, parseGroups, uuidList, variantMediaIds } from "@/modules/products/options";
 import { contentFields, panelFor, parseOptions } from "./config";
-import { productStatus, productStatuses } from "./product-status";
+import { productStatus, statusFlags } from "./product-status";
 import { deleteCatalogEntries, moveCategory } from "./catalog-mutations";
 
 export type FormStatus = { error?: string; success?: string; redirectTo?: string };
@@ -20,7 +20,7 @@ export type FormStatus = { error?: string; success?: string; redirectTo?: string
 const uniqueIds = (value: unknown) => [...new Set(uuidList.parse(value))];
 const slugify = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const slugSuffix = () => "-" + randomUUID().slice(0, 8);
-const commands = z.enum(["publish", "unpublish", "activate", "deactivate", "feature", "unfeature", "archive", "restore", "move", "order", "duplicate", "delete", "nest"]);
+const commands = z.enum(["publish", "unpublish", "activate", "deactivate", "archive", "restore", "move", "order", "duplicate", "delete", "nest"]);
 
 export async function saveContent(section: string, suppliedId: string | null, _: FormStatus, form: FormData): Promise<FormStatus> {
   const panel = panelFor(section);
@@ -36,8 +36,8 @@ export async function saveContent(section: string, suppliedId: string | null, _:
     const saveDraft = isProduct && values.productDraft === "1";
     const usesCategoryPicker = isProduct && form.has("productCategory");
     const selectedCategory = usesCategoryPicker && values.productCategory ? z.uuid().parse(values.productCategory) : null;
-    const status = panel.kind === "PRODUCT" && form.has("productStatus")
-      ? productStatuses[productStatus.parse(values.productStatus)] : undefined;
+    const managed = ["PRODUCT", "CATEGORY", "COMBO", "PROMOTION", "HOURS", "ANNOUNCEMENT"].includes(panel.kind);
+    const status = managed ? statusFlags(productStatus.parse(saveDraft ? "draft" : values.productStatus)) : undefined;
     const content = contentFields.parse({
       name: values.name, description: values.description ?? "", position: 0,
       published: panel.singleton || !saveDraft && (status?.published ?? values.published === "on"),
@@ -106,7 +106,8 @@ export async function saveContent(section: string, suppliedId: string | null, _:
         const assets = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "media_assets" WHERE id = ${content.mediaId}::uuid AND (mime_type LIKE 'image/%' OR mime_type LIKE 'video/%') FOR KEY SHARE`;
         if (!assets.length) throw new Error("Selecciona una imagen o un video válido para el aviso.");
       }
-      const existing = id ? await tx.content.findFirst({ where: { id, kind: panel.kind }, select: { position: true, categoryId: true } }) : null;
+      const existing = id ? await tx.content.findFirst({ where: { id, kind: panel.kind }, select: { position: true, categoryId: true, description: true } }) : null;
+      if (panel.kind === "HOURS" && existing && !form.has("description")) content.description = existing.description;
       const tail = !id ? await tx.content.aggregate({ where: { kind: panel.kind }, _max: { position: true } }) : null;
       content.position = existing?.position ?? ((tail?._max.position ?? -1) + 1);
       let storedOptions = options;
@@ -206,7 +207,7 @@ export async function saveContent(section: string, suppliedId: string | null, _:
       }
 
       const active = status?.active ?? (!form.has("manageStatus") || values.active === "on");
-      const data = { ...content, categoryId, subcategoryId, options: storedOptions, active, featured: status?.featured ?? values.featured === "on",
+      const data = { ...content, categoryId, subcategoryId, options: storedOptions, active,
         priceCents: storedPrice, slug, externalId };
       const record = panel.singleton && id
         ? await tx.content.upsert({ where: { id }, update: data, create: { ...data, id, kind: panel.kind } })
@@ -258,7 +259,7 @@ export async function manageContent(section: string, ids: string[], command: z.i
         for (const source of list) {
           const copy = await tx.content.create({ data: {
             kind: source.kind, name: (source.name + " (copia)").slice(0, 120), description: source.description,
-            options: source.options ?? {}, featured: source.featured, active: source.active, priceCents: source.priceCents, usdCents: source.usdCents,
+            options: source.options ?? {}, ...statusFlags("draft"), priceCents: source.priceCents, usdCents: source.usdCents,
             categoryId: source.categoryId, subcategoryId: source.subcategoryId, mediaId: source.mediaId, position: position++,
             slug: source.slug ? source.slug.slice(0, 140).replace(/-$/, "") + slugSuffix() : null,
           } });
@@ -293,19 +294,18 @@ export async function manageContent(section: string, ids: string[], command: z.i
         await tx.content.updateMany({ where: { id: { in: valid } }, data: { categoryId: target?.id ?? null, subcategoryId: null } });
       } else {
         const edits = {
-          publish: { published: true }, unpublish: { published: false },
-          activate: { active: true }, deactivate: { active: false },
-          feature: { featured: true }, unfeature: { featured: false },
+          publish: statusFlags("active"), unpublish: statusFlags("draft"),
+          activate: statusFlags("active"), deactivate: statusFlags("inactive"),
           archive: { archivedAt: new Date(), active: false, published: false },
           restore: { archivedAt: null, active: true, published: false },
         };
         if (!["restore", "archive"].includes(operation) && list.some(record => record.archivedAt)) {
           throw new Error("Revisa la selección. Restaura los registros archivados primero.");
         }
-        if (operation === "publish" && panel.kind === "COMBO" && list.some(record => !record.comboItems.length)) {
+        if (["publish", "activate"].includes(operation) && panel.kind === "COMBO" && list.some(record => !record.comboItems.length)) {
           throw new Error("Selecciona paquetes con al menos un platillo para publicar.");
         }
-        if (operation === "publish" && panel.kind === "ANNOUNCEMENT" && list.some(record => !record.mediaId)) {
+        if (["publish", "activate"].includes(operation) && panel.kind === "ANNOUNCEMENT" && list.some(record => !record.mediaId)) {
           throw new Error("Selecciona una imagen o un video en cada aviso antes de activarlo.");
         }
         await tx.content.updateMany({ where: { id: { in: valid } }, data: edits[operation] });

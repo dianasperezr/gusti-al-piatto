@@ -6,7 +6,7 @@ import { convertCents, formatPrice, type CatalogItem, type Currency } from "./pr
 import type { MonetarySettings } from "../currencies/settings";
 import type { Selections } from "../products/options";
 
-export function ItemOptions({ item, currency, base, rate, money, onAdd, initial = [], submitLabel = "Agregar al carrito", disabled = false }: {
+export function ItemOptions({ item, currency, base, rate, money, onAdd, initial = [], submitLabel = "Agregar a mi pedido", disabled = false }: {
   item: CatalogItem; currency: Currency; base: Currency; rate: number; money: MonetarySettings; initial?: Selections; submitLabel?: string; onAdd: (selections: Selections) => void;
   disabled?: boolean;
 }) {

@@ -3,9 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { closestCenter, pointerWithin, DndContext, KeyboardSensor, PointerSensor, useDndContext, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
-import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Archive, ArrowDown, ArrowUp, ChevronDown, CircleCheck, CircleMinus, Copy, FilePenLine, GripVertical, Image as ImageIcon, LayoutGrid, List, Maximize2, Pencil, Plus, SlidersHorizontal, Sparkles, Trash2, Video } from "lucide-react";
+import { Archive, ArrowDown, ArrowUp, ChevronDown, CircleCheck, CircleMinus, Copy, FilePenLine, GripVertical, Image as ImageIcon, Pencil, Plus, SlidersHorizontal, Trash2, Video } from "lucide-react";
 import { useId, useRef, useState, useTransition } from "react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { manageContent } from "./content-actions";
@@ -17,16 +17,13 @@ import "./record-browser.css";
 
 type RecordRow = {
   id: string; name: string; meta: string; type?: string; categoryId?: string | null;
-  published: boolean; active: boolean; featured: boolean; archived: boolean; mediaId: string | null;
+  published: boolean; active: boolean; archived: boolean; mediaId: string | null;
   mediaIsVideo: boolean; mediaHasPreview: boolean;
   priceCents?: number; variants?: string[];
 };
-const views = { list: ["Lista", List], grid: ["Cuadrícula", LayoutGrid], wide: ["Ancho completo", Maximize2] } as const;
-type View = keyof typeof views;
 type Command = Parameters<typeof manageContent>[2];
 const batchActions = [
-  ["publish", "Publicar"], ["unpublish", "Despublicar"], ["activate", "Activar"], ["deactivate", "Desactivar"],
-  ["feature", "Destacar"], ["unfeature", "Quitar destacado"], ["duplicate", "Duplicar como borrador"], ["archive", "Archivar"],
+  ["activate", "Activo"], ["unpublish", "Borrador"], ["deactivate", "Desactivado"],
 ] as const;
 
 function CategoryDrop({ id = "", name }: { id?: string; name: string }) {
@@ -35,8 +32,8 @@ function CategoryDrop({ id = "", name }: { id?: string; name: string }) {
   return <div ref={setNodeRef} className="category-drop" data-over={isOver} data-active={!!active}>{name}</div>;
 }
 
-function CatalogRow({ record, path, current, cards, pending, selected, onSelect, changeStatus, up, down, tree, categories, onMove }: {
-  record: RecordRow; path: string; current?: string; cards: boolean; pending: boolean;
+function CatalogRow({ record, path, current, pending, selected, onSelect, changeStatus, up, down, tree, categories, onMove }: {
+  record: RecordRow; path: string; current?: string; pending: boolean;
   selected: boolean; onSelect: (checked: boolean) => void; up?: () => void; down?: () => void;
   changeStatus: (command: Command) => void;
   tree: boolean; categories: CategoryOption[]; onMove: (parentId: string) => void;
@@ -44,23 +41,21 @@ function CatalogRow({ record, path, current, cards, pending, selected, onSelect,
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: record.id, disabled: pending });
   const published = record.published && record.active && !record.archived;
-  const status = record.archived ? "Archivado" : !record.active ? "Desactivado" : published ? "Publicado" : "Borrador";
+  const status = record.archived ? "Archivado" : !record.active ? "Desactivado" : published ? "Activo" : "Borrador";
   const StatusIcon = record.archived ? Archive : !record.active ? CircleMinus : published ? CircleCheck : FilePenLine;
   const ThumbnailIcon = record.mediaIsVideo ? Video : ImageIcon;
   const statusActions: readonly (readonly [Command, string])[] = record.archived ? [["restore", "Restaurar"]] : [
-    record.published ? ["unpublish", "Pasar a borrador"] : ["publish", "Publicar"],
-    record.active ? ["deactivate", "Desactivar"] : ["activate", "Activar"],
-    record.featured ? ["unfeature", "Quitar destacado"] : ["feature", "Destacar"],
+    ["activate", "Activo"], ["unpublish", "Borrador"], ["deactivate", "Desactivado"],
   ];
-  return <div className={cards ? "record-tile" : "record-row"} ref={setNodeRef} role={cards ? "listitem" : "row"}
+  return <div className="record-row" ref={setNodeRef} role="row"
     style={{ transform: CSS.Transform.toString(transform), transition }} data-dragging={isDragging} data-selected={selected} data-product={record.priceCents !== undefined} data-child={tree && !!record.categoryId}>
-    <div role={cards ? undefined : "cell"} className="record-pick">
+    <div role="cell" className="record-pick">
       <button type="button" className="record-grip drag-handle" ref={setActivatorNodeRef} {...attributes} {...listeners}
         aria-label={"Reordenar " + record.name} disabled={pending || (!tree && !up && !down)}><GripVertical size={16} /></button>
       <input type="checkbox" aria-label={"Seleccionar " + record.name} disabled={pending}
         checked={selected} onChange={event => onSelect(event.target.checked)} />
     </div>
-    <div role={cards ? undefined : "cell"} className="record-identity">
+    <div role="cell" className="record-identity">
       <Link className="record-link" href={path + record.id} scroll={false} aria-current={current === record.id ? "page" : undefined}>
         <span className="record-thumb" aria-hidden="true">
           {record.mediaId && record.mediaHasPreview ? <Image src={"/media/" + record.mediaId + "?thumbnail=1"} alt="" fill sizes="96px" unoptimized /> : <ThumbnailIcon size={19} />}
@@ -71,29 +66,28 @@ function CatalogRow({ record, path, current, cards, pending, selected, onSelect,
         </span>
       </Link>
     </div>
-    <div role={cards ? undefined : "cell"} className="record-type">
+    <div role="cell" className="record-type">
       {record.priceCents !== undefined ? <span className="record-category-label">{record.type || "Sin categoría"}</span>
         : record.type && <Link className="button small" href={path + record.id} scroll={false}><SlidersHorizontal size={15} aria-hidden="true" />{record.type}</Link>}
       {tree && !record.categoryId && !record.archived && <CategoryDrop id={record.id} name="Soltar aquí como subcategoría" />}
     </div>
-    {record.priceCents !== undefined && <div role={cards ? undefined : "cell"} className="record-price-cell">
+    {record.priceCents !== undefined && <div role="cell" className="record-price-cell">
       <ProductPrice id={record.id} name={record.name} priceCents={record.priceCents} disabled={pending || record.archived} />
     </div>}
-    <div role={cards ? undefined : "cell"} className="record-state-cell">
+    <div role="cell" className="record-state-cell">
       <details className="record-status-menu" name="estado-registro">
         <summary className="status" data-published={published} aria-label={`Estado de ${record.name}: ${status}`}>
           <StatusIcon size={14} aria-hidden="true" />{status}
-          {record.featured && <span className="record-featured"><Sparkles size={14} aria-hidden="true" /><span className="sr-only">Destacado</span></span>}
           <ChevronDown size={14} aria-hidden="true" />
         </summary>
-        <div className="record-status-actions">{statusActions.map(([command, label]) => <button key={command} type="button" disabled={pending}
+        <div className="record-status-actions">{statusActions.map(([command, label]) => <button key={command} type="button" disabled={pending || label === status} aria-pressed={label === status}
           onClick={event => {
             event.currentTarget.closest("details")?.removeAttribute("open");
             changeStatus(command);
           }}>{label}</button>)}</div>
       </details>
     </div>
-    <div role={cards ? undefined : "cell"} className="record-actions">
+    <div role="cell" className="record-actions">
       <Link className="button small" href={path + record.id} scroll={false} aria-label={"Editar " + record.name}><Pencil size={15} aria-hidden="true" />Editar</Link>
       <button type="button" className="button small" disabled={pending} aria-label={"Duplicar " + record.name} title="Duplicar como borrador" onClick={() => changeStatus("duplicate")}><Copy size={16} /></button>
       {selected && <button type="button" className="button small danger" disabled={pending} aria-label={"Eliminar " + record.name} title="Eliminar" onClick={() => changeStatus("delete")}><Trash2 size={16} /></button>}
@@ -116,12 +110,9 @@ export function RecordBrowser({ section, records, current, categories, filters, 
   const { q: query, estado: filter, categoria: category, tipo: type } = filters;
   const tree = section === "categorias";
   const [destination, setDestination] = useState("");
-  const [view, setView] = useState<View>("list");
-  const cards = !tree && view !== "list";
   const [ids, setIds] = useState<string[]>([]);
   const [message, setMessage] = useState<{ error?: string; success?: string }>({});
   const [batch, setBatch] = useState<Command | "">("");
-  const confirm = useRef<HTMLDialogElement>(null);
   const removal = useRef<HTMLDialogElement>(null);
   const [deleting, setDeleting] = useState<string[]>([]);
   const [pending, submit] = useTransition();
@@ -130,7 +121,7 @@ export function RecordBrowser({ section, records, current, categories, filters, 
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const path = "/admin/" + section;
   const matches = tree ? records.filter(record => (filter === "archive" ? record.archived : !record.archived) &&
-    (filter === "published" ? record.published : filter === "draft" ? !record.published : filter === "active" ? record.active : filter === "inactive" ? !record.active : filter === "featured" ? record.featured : true) &&
+    (filter === "active" ? record.active && record.published : filter === "draft" ? record.active && !record.published : filter === "inactive" ? !record.active : true) &&
     record.name.toLocaleLowerCase().includes(query.toLocaleLowerCase())) : records;
   const visible = new Set(matches.flatMap(record => [record.id, record.categoryId]));
   const shown = tree ? categoryTree(records).filter(record => visible.has(record.id)) : records;
@@ -176,18 +167,11 @@ export function RecordBrowser({ section, records, current, categories, filters, 
         aria-current={category === item.id ? "page" : undefined}>{item.categoryId ? "↳ " : ""}{item.name}</Link>)}
     </nav>}
     <LiveFilters path={path} filters={filters} categories={categories} typeChoices={typeChoices} products={section === "platillos"} />
-    <div className="record-toolbar">
-      {shown.length > 0 ? <label className="batch-select"><input type="checkbox" disabled={pending}
+    {shown.length > 0 && <div className="record-toolbar">
+      <label className="batch-select"><input type="checkbox" disabled={pending}
         checked={selected.length === shown.length} onChange={event => setIds(event.target.checked ? shown.map(record => record.id) : [])} />
-        {selected.length ? `${selected.length} seleccionados` : "Seleccionar todos"}</label> : <span />}
-      {!tree && <div className="record-views" role="group" aria-label="Presentación de registros">
-        {(Object.keys(views) as View[]).map(mode => {
-          const [label, Icon] = views[mode];
-          return <button key={mode} className="button small" type="button" aria-pressed={view === mode} aria-label={label} title={label}
-            onClick={() => setView(mode)}><Icon size={17} aria-hidden="true" /></button>;
-        })}
-      </div>}
-    </div>
+        {selected.length ? `${selected.length} seleccionados` : "Seleccionar todos"}</label>
+    </div>}
     {selected.length > 0 && <div className="action-form batch-actions">
       <div className="selection-actions">
         <button className="button small" type="button" disabled={pending} onClick={() => perform("duplicate")}><Copy size={16} />Duplicar</button>
@@ -204,12 +188,10 @@ export function RecordBrowser({ section, records, current, categories, filters, 
             <option value="">Sin categoría</option>{categories.filter(item => !item.categoryId).map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
           </select></label>}
           <button className="button small primary" type="button" disabled={pending || !batch} onClick={() => {
-            if (batch === "archive") confirm.current?.showModal();
-            else if (batch) perform(batch, selected, batch === "move" ? destination : undefined);
+            if (batch) perform(batch, selected, batch === "move" ? destination : undefined);
           }}>Aplicar</button>
         </div>}
     </div>}
-    <ConfirmDialog dialog={confirm} title={`¿Archivar ${selected.length === 1 ? "el registro seleccionado" : `los ${selected.length} registros seleccionados`}?`} label="Archivar" onConfirm={() => perform("archive")} />
     <ConfirmDialog dialog={removal} title={`¿Eliminar definitivamente ${deleting.length === 1 ? "«" + records.find(record => record.id === deleting[0])?.name + "»" : "los " + deleting.length + " registros seleccionados"}? Esta acción no se puede deshacer.`} label="Eliminar" onConfirm={() => perform("delete", deleting)} />
     {pending && <p role="status">Guardando cambios…</p>}
     {message.error && <p className="form-error" role="alert">{message.error}</p>}
@@ -227,15 +209,15 @@ export function RecordBrowser({ section, records, current, categories, filters, 
         draggable: "Pulsa espacio para levantar el registro, usa las flechas para moverlo y pulsa espacio para soltarlo. Escape cancela.",
       } }}>
         {tree && <><p className="muted">Arrastra desde el asa para ordenar. Suelta en «como subcategoría» para anidar, o en «Categorías principales» para sacar una subcategoría. También puedes usar el selector de ubicación.</p><CategoryDrop name="Categorías principales · suelta aquí para sacar de una categoría" /></>}
-        <div className={"record-catalog " + (cards ? "record-cards record-view-" + view : "record-table")} role={cards ? "list" : "table"} aria-label="Registros del módulo">
-          {!cards && <div className="record-row record-head" role="row">
+        <div className="record-catalog record-table" role="table" aria-label="Registros del módulo">
+          <div className="record-row record-head" role="row">
             <span role="columnheader" aria-label="Selección" /><span role="columnheader">{section === "platillos" ? "Platillo" : "Nombre"}</span><span role="columnheader">{section === "platillos" ? "Categoría" : "Tipo"}</span>{section === "platillos" && <span role="columnheader">Precio</span>}<span role="columnheader">Estado</span><span role="columnheader">Acciones</span>
-          </div>}
-          <SortableContext items={shown.map(record => record.id)} strategy={rectSortingStrategy}>
+          </div>
+          <SortableContext items={shown.map(record => record.id)} strategy={verticalListSortingStrategy}>
             {shown.map(record => {
               const siblings = shown.filter(item => !tree || item.categoryId === record.categoryId);
               const index = siblings.findIndex(item => item.id === record.id);
-              return <CatalogRow key={record.id} record={record} path={editPath} current={current} cards={cards} pending={pending} tree={tree} categories={categories}
+              return <CatalogRow key={record.id} record={record} path={editPath} current={current} pending={pending} tree={tree} categories={categories}
               onMove={parentId => perform("nest", [record.id], parentId)}
               selected={ids.includes(record.id)} onSelect={checked => setIds(previous => checked ? [...previous, record.id] : previous.filter(value => value !== record.id))}
               changeStatus={command => command === "delete" ? askDelete([record.id]) : perform(command, [record.id])}

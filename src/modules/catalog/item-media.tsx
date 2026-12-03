@@ -20,7 +20,7 @@ export function ProductThumbnail({ media, kind }: { media?: PublicMedia; kind: P
   const src = media?.poster ?? (!media?.video ? media?.src : undefined);
   const Icon = media?.video ? Film : kind === "combo" ? Package : kind === "drink" ? GlassWater : Utensils;
   return <span className="product-thumbnail" aria-hidden="true">
-    {src ? <Image src={src} alt="" fill sizes="(max-width: 600px) 30vw, 200px" unoptimized={src.startsWith("/media/")} className="cover-media" />
+    {src ? <Image src={src} alt="" fill sizes="(max-width: 600px) 30vw, 280px" unoptimized={src.startsWith("/media/")} className="cover-media" />
       : <Icon size={26} strokeWidth={1.4} />}
   </span>;
 }

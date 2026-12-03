@@ -81,12 +81,12 @@ const dateFields: Field[] = [
   { name: "closes", label: "Hasta", type: "time", initial: "", optional: true },
 ];
 export const behaviorChoices = behaviors.map((behavior, index) => [behavior, [
-  "Mostrar normalmente", "Destacar", "Mover al final", "Ocultar", "Marcar como no disponible",
+  "Mostrar normalmente", "Mover al final", "Ocultar", "Marcar como no disponible",
 ][index]] as const);
 
 export const weekdays = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
-const availability: Field = { name: "available", label: "Disponible para el carrito", type: "checkbox", initial: true };
+const availability: Field = { name: "available", label: "Disponible para el pedido", type: "checkbox", initial: true };
 
 type Panel = { title: string; kind: Kind; fields: Field[]; singleton?: boolean; admin?: boolean; media?: boolean };
 export const panels: Record<string, Panel> = {
@@ -120,7 +120,6 @@ export const panels: Record<string, Panel> = {
     { name: "priority", label: "Prioridad (mayor primero)", type: "number", initial: "0" },
     { name: "stacking", label: "Permitir acumulación con otras promociones acumulables", type: "checkbox", initial: false },
     { name: "restrictions", label: "Restricciones que verá el cliente", type: "textarea", initial: "", optional: true },
-    { name: "banner", label: "Mostrar como banner", type: "checkbox", initial: false },
     ...dateFields,
   ] },
   horarios: { title: "Horarios y disponibilidad", kind: "HOURS", fields: [
@@ -168,7 +167,7 @@ export const panels: Record<string, Panel> = {
     { name: "deliveryImageId", label: "Imagen de la zona de entrega", type: "image", initial: "", optional: true },
     { name: "whatsapp", label: "Número internacional completo de WhatsApp", type: "text", initial: "", optional: true },
     { name: "countryCode", label: "Código de país (por ejemplo, 52)", type: "text", initial: "", optional: true },
-    { name: "cartEnabled", label: "Habilitar carrito", type: "checkbox", initial: true },
+    { name: "cartEnabled", label: "Habilitar pedido", type: "checkbox", initial: true },
     { name: "actionText", label: "Texto del botón de WhatsApp", type: "text", initial: "", optional: true },
     { name: "introduction", label: "Introducción del mensaje", type: "textarea", initial: "Hola, quisiera realizar el siguiente pedido.", optional: true },
     { name: "confirmationText", label: "Mensaje visual al abrir WhatsApp", type: "textarea", initial: "Tu solicitud está preparada para que la envíes por WhatsApp.", optional: true },

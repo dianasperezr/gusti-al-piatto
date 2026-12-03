@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const sectionNames = {
-  hero: "Portada principal", banner: "Banner", daily: "Menú del día", featured: "Platillos destacados",
+  hero: "Portada principal", banner: "Banner", daily: "Menú del día",
   catalog: "Categorías y platillos", combos: "Paquetes", promotions: "Promociones", gallery: "Galería",
   videos: "Videos", info: "Información del restaurante", story: "Hoy se come con gusto", contact: "Contacto", footer: "Pie de página",
 } as const;
@@ -19,7 +19,6 @@ export const sectionControls: Record<SectionKind, {
   banner: { media: "one" },
   catalog: { layout: true, carousel: true, category: true, limit: true, media: "one" },
   daily: { layout: true, carousel: true, category: true, limit: true, media: "one" },
-  featured: { layout: true, carousel: true, category: true, limit: true, media: "one" },
   combos: { layout: true, carousel: true, limit: true, media: "one" },
   promotions: { layout: true, limit: true, media: "one" },
   gallery: { layout: true, limit: true, media: "images" },
@@ -58,7 +57,7 @@ export const visualSettings = z.object({
 });
 
 export const visualSection = z.object({
-  id: z.uuid(), type: z.enum(Object.keys(sectionNames) as [SectionKind, ...SectionKind[]]),
+  id: z.uuid(), type: z.preprocess(value => value === "featured" ? "catalog" : value, z.enum(Object.keys(sectionNames) as [SectionKind, ...SectionKind[]])),
   title: text, description: paragraphs, eyebrow: text.default(""), hidden: z.boolean(),
   layout: z.enum(["grid", "list", "wide", "carousel"]),
   autoplay: z.boolean().default(false),

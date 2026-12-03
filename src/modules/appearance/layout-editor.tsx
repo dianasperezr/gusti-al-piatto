@@ -3,7 +3,7 @@
 import { DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, closestCenter, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Boxes, CalendarDays, Clapperboard, Contact, GalleryHorizontalEnd, Grid2X2, GripVertical, Image as ImageIcon, Images, LayoutList, Maximize2, PanelBottom, PanelTop, PanelsTopLeft, Sparkles, Tag, Utensils } from "lucide-react";
+import { Boxes, CalendarDays, Clapperboard, Contact, GalleryHorizontalEnd, Grid2X2, GripVertical, Image as ImageIcon, Images, LayoutList, Maximize2, PanelBottom, PanelTop, PanelsTopLeft, Tag, Utensils } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useId, useRef, useState } from "react";
 import { MediaPicker, type MediaOption } from "@/modules/media/picker";
@@ -15,7 +15,7 @@ import "./layout-editor.css";
 type Resource = { id: string; name: string; mime?: string };
 const pairs = Object.entries(sectionNames) as [SectionKind, string][];
 const sectionIcons = {
-  hero: PanelTop, story: PanelsTopLeft, banner: ImageIcon, catalog: Utensils, daily: CalendarDays, featured: Sparkles,
+  hero: PanelTop, story: PanelsTopLeft, banner: ImageIcon, catalog: Utensils, daily: CalendarDays,
   combos: Boxes, promotions: Tag, gallery: Images, videos: Clapperboard, info: PanelsTopLeft, contact: Contact, footer: PanelBottom,
 };
 const presentationIcons = { grid: Grid2X2, list: LayoutList, wide: Maximize2, carousel: GalleryHorizontalEnd };
@@ -88,7 +88,7 @@ export function LayoutEditor({ initial, assets, categories, published }: {
   };
   const flags = {
     fixedHeader: "Encabezado fijo", fixedNavigation: "Navegación fija", compactMobile: "Navegación móvil compacta",
-    categoryNavigation: "Navegación por categorías", cartVisible: "Habilitar carrito en este diseño",
+    categoryNavigation: "Navegación por categorías", cartVisible: "Habilitar pedido en este diseño",
   } as const;
 
   return <div className="visual-builder">

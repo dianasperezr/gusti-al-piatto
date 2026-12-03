@@ -20,7 +20,7 @@ function menu(contact = {}, extra = {}) {
   return { items: [item], visual: null, orderOpen: true, base: "MXN", rate: 18, money: parseOptions("CURRENCY", {}),
     contact: parseOptions("CONTACT", { ordering: false, whatsapp: "525555555555", address: "", phone: "", instagram: "", facebook: "", timezone: "America/Mexico_City", ...contact }), ...extra };
 }
-const input = orderBody.parse({ currency: "MXN", lines: [{ id, quantity: 2 }] });
+const input = orderBody.parse({ currency: "MXN", name: "Ana Pérez", lines: [{ id, quantity: 2 }] });
 
 for (const [name, setup] of [
   ["solicitudes desactivadas", menu()],

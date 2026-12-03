@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { z } from "zod";
 import { mediaUsed } from "@/modules/appearance/layout-schema";
@@ -29,9 +30,9 @@ const detail = {
   gallery: { orderBy: { position: "asc" as const }, select: { mediaId: true } },
 };
 const summary = { id: true, name: true, description: true, slug: true, externalId: true, categoryId: true, subcategoryId: true, published: true,
-  active: true, featured: true, archivedAt: true, priceCents: true, mediaId: true, media: { select: { mime: true, thumbnail: true } } } as const;
+  active: true, archivedAt: true, priceCents: true, mediaId: true, media: { select: { mime: true, thumbnail: true } } } as const;
 const ordering = [{ position: "asc" }, { name: "asc" }, { id: "asc" }] as const;
-const statuses = z.enum(["", "published", "draft", "active", "inactive", "featured", "archive"]).catch("");
+const statuses = z.enum(["", "draft", "active", "inactive", "archive"]).catch("");
 
 const privileged: Record<string, string> = {
   sheets: "Google Sheets", canva: "Integración Canva", usuarios: "Usuarios y permisos", auditoria: "Historial y auditoría",
@@ -73,8 +74,8 @@ export default async function AdminSection({ params, searchParams }: {
       panel.singleton ? [] : db().content.findMany({
         where: panel.kind === "CATEGORY" ? { kind: "CATEGORY" } : {
           kind: panel.kind, ...(specialized ? { archivedAt: status === "archive" ? { not: null } : null } : {}),
-          ...(status === "published" ? { published: true } : status === "draft" ? { published: false } :
-            status === "active" ? { active: true } : status === "inactive" ? { active: false } : status === "featured" ? { featured: true } : {}),
+          ...(status === "active" ? { published: true, active: true } : status === "draft" ? { published: false, active: true } :
+            status === "inactive" ? { active: false } : {}),
           ...(category ? { AND: [{ OR: [{ categoryId: category }, { subcategoryId: category }] }] } : {}),
           ...(type ? { options: { path: [typeKey], equals: type } } : {}),
           ...(search ? { OR: [
@@ -111,7 +112,7 @@ export default async function AdminSection({ params, searchParams }: {
       .filter((id): id is string => z.uuid().safeParse(id).success);
     const media = mediaIds.length ? await db().media.findMany({ where: { id: { in: mediaIds } }, select: mediaOption }) : [];
     const filters = { q: search, estado: status, categoria: category ?? "", tipo: type ?? "", pagina: page > 1 ? String(page) : "" };
-    const labels = { CATEGORY: "Categoría", PRODUCT: "Platillo", COMBO: "Paquete", PROMOTION: "Promoción" };
+    const targetNames = new Map(targets.map(item => [item.id, item.name]));
     body = <>
       {section === "pedidos" && <div className="export-links">
         <Link className="button" href="/admin/solicitudes">Historial de solicitudes</Link>
@@ -120,8 +121,13 @@ export default async function AdminSection({ params, searchParams }: {
       <ContentEditor section={section} record={record} showEditor={showEditor} filters={filters} typeChoices={typeChoices} typeKey={typeKey}
         timezone={["ANNOUNCEMENT", "PROMOTION"].includes(panel.kind) ? parseOptions("CONTACT", contactSettings?.options ?? { whatsapp: "", ordering: false, address: "", phone: "", instagram: "", facebook: "", timezone: "America/Mexico_City" }).timezone : undefined}
         entries={panel.kind === "CATEGORY" ? entries : entries.slice(0, pageSize)} media={media.map(pickerAsset)} categories={categories} money={parseOptions("CURRENCY", currency?.options ?? {})}
-        products={products} targets={targets.map(target => ({ ...target, name: (labels[target.kind as keyof typeof labels] ?? "") + " / " +
-          [targets.find(parent => parent.id === target.categoryId)?.name, targets.find(parent => parent.id === target.subcategoryId)?.name, target.name].filter(Boolean).join(" / ") }))}
+        products={products} targets={targets.map(target => ({
+          id: target.id,
+          name: target.name,
+          kind: target.kind as "CATEGORY" | "PRODUCT" | "COMBO" | "PROMOTION",
+          context: [target.categoryId && targetNames.get(target.categoryId), target.subcategoryId && targetNames.get(target.subcategoryId)]
+            .filter((value): value is string => Boolean(value)).join(" / "),
+        }))}
         schedules={schedules} affected={affected} />
       {panel.kind !== "CATEGORY" && <Pagination path={`/admin/${section}`} page={page} more={entries.length > pageSize} params={filters} />}
     </>;
@@ -139,20 +145,21 @@ export default async function AdminSection({ params, searchParams }: {
         </div>
         {!replacement && <>
           <BatchUpload maxMegabytes={maxBytes() / 1024 / 1024} maxSeconds={maxDuration()} />
-          <details className="upload-manual"><summary>Subir un archivo con recorte o portada</summary>
-            <ActionForm action={saveMedia.bind(null, null)} label="Subir archivo">{upload}</ActionForm>
-          </details>
         </>}
         {replacement && <ActionForm action={saveMedia.bind(null, replacement.id)} label="Reemplazar" confirm="¿Reemplazar este archivo?">
           {upload}
         </ActionForm>}
       </section>
-      <section className="panel"><h2>Archivos</h2>
+      <section className="panel media-library"><div className="panel-heading"><h2>Tu biblioteca</h2><span className="muted">Imágenes y videos listos para tu menú</span></div>
         <form className="media-search action-form" action="/admin/multimedia" role="search">
           <label>Buscar archivos<input type="search" name="q" maxLength={120} defaultValue={search} /></label>
           <button className="button small">Buscar</button>
         </form>
-        {records.length ? <ul className="admin-list">{records.slice(0, pageSize).map(record => <li key={record.id}>
+        {records.length ? <ul className="media-library-grid">{records.slice(0, pageSize).map(record => <li key={record.id} className="media-library-card">
+          <a className="media-library-preview" href={`/media/${record.id}`} target="_blank" rel="noreferrer" aria-label={"Ver " + record.name}>
+            {record.mime.startsWith("image/") || record.thumbnail ? <Image src={`/media/${record.id}?thumbnail=1&v=${encodeURIComponent(record.thumbnail ?? record.path ?? record.id)}`} alt={record.name} fill sizes="(max-width: 600px) 100vw, 280px" unoptimized /> : <span>Video · Ver archivo</span>}
+            <span className="media-library-type">{record.mime.startsWith("video/") ? "Video" : "Imagen"}</span>
+          </a>
           <div><a href={`/media/${record.id}`} target="_blank" rel="noreferrer">{record.name}</a><small>{record.mime} · {Math.ceil(record.size / 1024)} KB{record.duration ? " · " + record.duration.toFixed(1) + " s" : ""}</small><Link href={"/admin/multimedia?editar=" + record.id}>Reemplazar archivo</Link></div>
           <ActionForm action={deleteMedia.bind(null, record.id)} label="Eliminar" confirm="¿Eliminar este archivo?" />
         </li>)}</ul> : <p className="muted">{search ? "No hay archivos que coincidan." : "No hay archivos en esta página."}</p>}

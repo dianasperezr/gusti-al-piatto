@@ -10,13 +10,15 @@ import type { MonetarySettings } from "@/modules/currencies/settings";
 import { ScheduleFields } from "@/modules/hours/schedule-fields";
 import { MediaPicker, type MediaOption } from "@/modules/media/picker";
 import { optionGroups } from "@/modules/products/options";
+import { StatusField } from "./status-field";
+import type { CatalogTarget } from "./catalog-target-picker";
 import { ProductFields } from "./product-fields";
 import { AnnouncementFields } from "@/modules/announcements/fields";
 import { PromotionFields } from "@/modules/promotions/fields";
 import { promotionTitle } from "@/modules/promotions/presentation";
 
 type Entry = Content & { comboItems: { productId: string; quantity: number }[]; gallery: { mediaId: string }[] };
-type EntrySummary = Pick<Content, "id" | "name" | "description" | "slug" | "externalId" | "categoryId" | "subcategoryId" | "published" | "active" | "featured" | "archivedAt" | "mediaId" | "priceCents"> & {
+type EntrySummary = Pick<Content, "id" | "name" | "description" | "slug" | "externalId" | "categoryId" | "subcategoryId" | "published" | "active" | "archivedAt" | "mediaId" | "priceCents"> & {
   media: { mime: string; thumbnail: string | null } | null;
   options?: Content["options"];
 };
@@ -35,7 +37,7 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
   money: MonetarySettings;
   categories: Reference[];
   products: Reference[];
-  targets: Reference[];
+  targets: CatalogTarget[];
   schedules: Reference[];
   affected: Reference[];
 }) {
@@ -55,15 +57,14 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
   const title = panel.singleton ? "Configuración" : record ? "Editar registro" : "Nuevo registro";
   const form = showEditor && <>
         {record?.archivedAt ? <p>Registro archivado. Selecciónalo en la vista de archivados para restaurarlo.</p> : <ActionForm action={saveContent.bind(null, section, record?.id ?? null)}
-          saveDraft={panel.kind === "PRODUCT" && !record?.published} successDialog successHref={specialized ? newPath : undefined}>
+          successDialog successHref={specialized ? newPath : undefined}>
           {panel.kind === "PRODUCT" ? <ProductFields record={record} category={productCategory} categories={categories} media={media} money={money} /> : panel.kind === "ANNOUNCEMENT" ? <AnnouncementFields record={record} media={media} timezone={timezone} /> : panel.kind === "PROMOTION" ? <PromotionFields record={record} media={media} targets={targets} timezone={timezone} /> : <>
           <label>Nombre<input name="name" required maxLength={120} defaultValue={record?.name ?? defaults[panel.kind]}
             placeholder={panel.kind === "HOURS" ? "Ej. Desayuno o cierre de Navidad" : undefined} /></label>
-          {panel.kind !== "CURRENCY" && <label>Descripción<textarea name="description" rows={3} maxLength={2000} defaultValue={record?.description} /></label>}
-          {!panel.singleton && <div className="field-grid">
+          {!["CURRENCY", "HOURS"].includes(panel.kind) && <label>Descripción<textarea name="description" rows={3} maxLength={2000} defaultValue={record?.description} /></label>}
+          {specialized ? <StatusField record={record} /> : !panel.singleton && <div className="field-grid">
             <label className="check"><input name="published" type="checkbox" defaultChecked={record?.published} /> Publicar</label>
           </div>}
-          {specialized && <div className="field-grid"><input type="hidden" name="manageStatus" value="1" /><label className="check"><input name="active" type="checkbox" defaultChecked={record?.active ?? true} /> Activo</label><label className="check"><input name="featured" type="checkbox" defaultChecked={record?.featured} /> Destacado</label></div>}
           {panel.kind === "CATEGORY" && <label>Categoría padre<select name="categoryId" defaultValue={record?.categoryId ?? ""}>
             <option value="">Sin categoría</option>
             {primaryCategories.filter(category => category.id !== record?.id).map(category => <option value={category.id} key={category.id}>{category.name}</option>)}
@@ -127,7 +128,7 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
           <a className="button" href={`/api/admin/export?id=${record.id}&format=pdf`}>Descargar PDF</a>
           <a className="button" href={`/api/admin/export?id=${record.id}&format=png`}>Descargar PNG</a>
         </div>}
-        {record && !record.archivedAt && !panel.singleton && <div className="delete-block">
+        {record && !record.archivedAt && !panel.singleton && !specialized && <div className="delete-block">
           <ActionForm action={removeContent.bind(null, section, record.id)} label="Archivar" confirm="¿Archivar este registro?" />
         </div>}
   </>;
@@ -153,7 +154,7 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
         meta: offerPeriod || noticePeriod || period || entry.description.slice(0, 150), type: offer ? promotionTitle(offer) : notice ? "Aviso programado" : typeChoices.find(([key]) => key === options?.[typeKey])?.[1]
           ?? [categories.find(category => category.id === entry.categoryId)?.name,
             categories.find(category => category.id === entry.subcategoryId)?.name].filter(Boolean).join(" / "),
-        published: entry.published, active: entry.active, featured: entry.featured, archived: !!entry.archivedAt, mediaId: entry.mediaId,
+        published: entry.published, active: entry.active, archived: !!entry.archivedAt, mediaId: entry.mediaId,
         mediaIsVideo: !!entry.media?.mime.startsWith("video/"), mediaHasPreview: !!entry.media && (entry.media.mime.startsWith("image/") || !!entry.media.thumbnail),
       };
     })} />

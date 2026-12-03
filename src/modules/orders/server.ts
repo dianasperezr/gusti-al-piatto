@@ -14,7 +14,7 @@ export async function checkout(input: OrderInput) {
   const { currency, lines, confirmation } = input;
   if (!money.enabled.includes(currency)) return reply({ error: "La moneda seleccionada ya no está habilitada." }, 409);
   if (!contact.cartEnabled || menu.visual?.style.cartVisible === false) {
-    return reply({ error: "El carrito está desactivado." }, 409);
+    return reply({ error: "El pedido está desactivado." }, 409);
   }
   const blocked = submissionError(contact, menu.orderOpen);
   if (confirmation && blocked) return reply({ error: blocked }, 409);
@@ -58,7 +58,7 @@ export async function checkout(input: OrderInput) {
   if (confirmation.fingerprint !== fingerprint) return reply({ ...version(randomUUID()).result, changed: true });
 
   const url = `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent(message.toWellFormed())}`;
-  if (url.length > 12000) return reply({ error: "Reduce el tamaño del carrito o de las notas para abrir WhatsApp." }, 413);
+  if (url.length > 12000) return reply({ error: "Reduce el tamaño del pedido o de las notas para abrir WhatsApp." }, 413);
   if (contact.logRequests) {
     const { name, fulfillment, ...snapshot } = summary;
     void name;

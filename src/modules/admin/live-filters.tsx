@@ -30,8 +30,8 @@ export function LiveFilters({ path, filters, categories, typeChoices, products }
     onChange={event => search(event.target instanceof HTMLInputElement ? 250 : 0)}>
     <label>Buscar<input type="search" name="q" defaultValue={filters.q} maxLength={120} placeholder="Escribe para buscar…" /></label>
     <label>Estado<select name="estado" defaultValue={filters.estado}>
-      <option value="">Todos los vigentes</option><option value="published">Publicados</option><option value="draft">Borradores</option>
-      <option value="active">Activos</option><option value="inactive">Inactivos</option><option value="featured">Destacados</option><option value="archive">Archivados</option>
+      <option value="">Todos</option><option value="active">Activos</option><option value="draft">Borradores</option>
+      <option value="inactive">Desactivados</option><option value="archive">Archivo anterior</option>
     </select></label>
     {products && <label>Categoría<select name="categoria" defaultValue={filters.categoria}>
       <option value="">Todas</option><CategoryOptions categories={categories.filter(category => !category.categoryId)} />

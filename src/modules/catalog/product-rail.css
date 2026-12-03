@@ -5,6 +5,12 @@
 .restaurant .product-rail-controls .button { min-width: 42px; min-height: 42px; padding: .4rem .6rem; }
 .restaurant .product-rail-track { position: relative; display: flex; flex-flow: row nowrap; align-items: stretch; gap: .75rem; width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: thin; padding-block: .25rem .8rem; cursor: grab; }
 .restaurant .product-rail-track > .product-card { flex: 0 0 min(90%, 28rem); width: min(90%, 28rem); min-width: 0; scroll-snap-align: start; }
+@media (min-width: 601px) {
+  .restaurant .product-rail-track > .product-card {
+    flex: 0 0 clamp(12.5rem, 16vw, 15.5rem);
+    width: clamp(12.5rem, 16vw, 15.5rem);
+  }
+}
 .restaurant .product-rail-track[data-dragging] { cursor: grabbing; scroll-snap-type: none; user-select: none; }
 .restaurant .product-rail-track:focus-visible { outline: 2px solid var(--restaurant-secondary); outline-offset: -2px; }
 .restaurant .section-carousel, .restaurant .section-carousel .menu-group { min-width: 0; max-width: 100%; }

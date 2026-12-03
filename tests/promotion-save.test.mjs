@@ -29,7 +29,7 @@ function setup({ authorized = true, validReferences = true } = {}) {
 function fields(extra = {}) {
   const form = new FormData();
   for (const [key, value] of Object.entries({ name: "Miércoles de pizzas", method: "multibuy", minimum: "3", amount: "2", priority: "0", stacking: "", hideOutside: "",
-    published: "on", active: "on", manageStatus: "1", promotionScope: "selected", targets: id, exclusions: excluded, days: "3", ...extra })) form.append(key, value);
+    productStatus: "active", promotionScope: "selected", targets: id, exclusions: excluded, days: "3", ...extra })) form.append(key, value);
   return form;
 }
 
@@ -65,9 +65,10 @@ test("el servidor exige sesión, selección y referencias válidas antes de guar
 test("desactivar el registro conserva su regla de visibilidad y retirar programación limpia los días", async () => {
   const state = setup();
   const form = fields({ method: "availability", minimum: "1", amount: "0", hideOutside: "on", starts: "", ends: "", opens: "", closes: "" });
-  form.delete("published"); form.delete("days");
+  form.set("productStatus", "inactive"); form.delete("days");
   assert.ok((await saveContent("promociones", null, {}, form)).success);
   assert.equal(state.writes[0].published, false);
+  assert.equal(state.writes[0].active, false);
   assert.equal(state.writes[0].options.hideOutside, true);
   assert.deepEqual(state.writes[0].options.days, []);
 });

@@ -3,7 +3,8 @@
 import { Upload, X } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { saveMedia } from "./actions";
-import { isVideoUpload, mediaAccept, UploadFolder } from "./upload-fields";
+import { FilePreview } from "./file-preview";
+import { isVideoUpload, mediaAccept } from "./upload-fields";
 
 type Entry = { id: number; file: File; status: "queued" | "uploading" | "done" | "failed"; message?: string };
 
@@ -66,9 +67,8 @@ export function BatchUpload({ maxMegabytes, maxSeconds }: { maxMegabytes: number
         event.target.value = "";
       }} />
     </label>
-    <fieldset className="upload-options" disabled={busy}><legend className="sr-only">Opciones de carga</legend><UploadFolder /></fieldset>
     {entries.length > 0 && <ul className="upload-queue" aria-live="polite">{entries.map(entry => <li key={entry.id}>
-      <div><strong>{entry.file.name}</strong>
+      {entry.file.size <= maxMegabytes * 1024 * 1024 && accepts(entry.file) && <FilePreview file={entry.file} />}<div><strong>{entry.file.name}</strong>
         <span className={entry.status === "failed" ? "form-error" : entry.status === "done" ? "form-success" : "muted"}>
           {entry.status === "queued" ? "En cola" : entry.status === "uploading" ? "Subiendo…" : entry.status === "done" ? "Cargado" : entry.message}
         </span>

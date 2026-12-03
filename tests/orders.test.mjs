@@ -12,15 +12,17 @@ test("el número internacional queda normalizado y el indicativo opcional debe c
   assert.throws(() => normalizeNumber("+1 555 010 0100", "52"), /número internacional/);
 });
 
-test("el checkout rechaza importes persistidos por el cliente y cantidades inválidas", () => {
-  const body = { currency: "MXN", lines: [{ id, quantity: 2 }] };
+test("el checkout rechaza importes persistidos por el cliente, cantidades inválidas y nombre vacío", () => {
+  const body = { currency: "MXN", name: "Ana Pérez", lines: [{ id, quantity: 2 }] };
   assert.equal(orderBody.safeParse(body).success, true);
+  assert.equal(orderBody.safeParse({ currency: "MXN", lines: [{ id, quantity: 2 }] }).success, false);
+  assert.equal(orderBody.safeParse({ ...body, name: "   " }).success, false);
   assert.equal(orderBody.safeParse({ ...body, total: 1 }).success, false);
   assert.equal(orderBody.safeParse({ ...body, lines: [{ id, quantity: -2 }] }).success, false);
 });
 
 test("el pedido conserva restaurante por defecto y exige dirección y aceptación para domicilio", () => {
-  const body = { currency: "MXN", lines: [{ id, quantity: 1 }] };
+  const body = { currency: "MXN", name: "Ana Pérez", lines: [{ id, quantity: 1 }] };
   assert.deepEqual(orderBody.parse(body).fulfillment, defaultFulfillment);
   assert.equal(orderBody.safeParse({ ...body, fulfillment: { mode: "delivery", address: "Calle de prueba 4" } }).success, false);
   assert.equal(orderBody.safeParse({ ...body, fulfillment: { mode: "delivery", deliveryAccepted: true, address: " " } }).success, false);
@@ -68,4 +70,14 @@ test("el mensaje de WhatsApp incluye artículos y notas con un único importe to
   assert.match(message, /Total: USD\s20\.00$/u);
   assert.doesNotMatch(message, /Subtotal|Precio unitario|Descuento|Referencia|Gracias|Moneda principal|Tipo de cambio|Nombre:/i);
   assert.equal([...message.matchAll(/\b(?:USD|MXN)\b/g)].length, 1);
+
+  const withoutNotes = whatsappMessage({
+    reference: "ORD-TEST-2", lines: [{ id, name: "Hamburguesa", quantity: 1, selections: [], note: "",
+      unit: 1100, baseUnit: 22000, subtotal: 1100, discount: 0, total: 1100, labels: [],
+      offers: [], components: [] }],
+    currency: "MXN", baseCurrency: "MXN", baseTotal: 1100, subtotal: 1100, discount: 0, total: 1100,
+    name: "Ana Pérez", note: "", exchange: { rate: 1, direction: "mxn-per-usd", updatedAt: "", guaranteed: false },
+  }, "Hola");
+  assert.match(withoutNotes, /Nombre: Ana Pérez/);
+  assert.doesNotMatch(withoutNotes, /Nota del platillo:|Notas generales:/);
 });

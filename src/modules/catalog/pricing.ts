@@ -20,7 +20,6 @@ export type CatalogItem = {
   subcategory: string | null;
   priceCents: number;
   available: boolean;
-  featured: boolean;
   last: boolean;
   components: { id: string; name: string; quantity: number; priceCents: number }[];
   groups: OptionGroup[];

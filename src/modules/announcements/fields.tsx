@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { MediaPicker, type MediaOption } from "@/modules/media/picker";
 import { AnnouncementPopup } from "./popup";
 import { announcementOptions } from "./rules";
+import { StatusField } from "@/modules/admin/status-field";
 import { ProgrammingFields } from "@/modules/hours/programming-fields";
 
 type Entry = { id: string; name: string; description: string; mediaId: string | null; published: boolean; active: boolean; options: unknown };
@@ -12,13 +13,12 @@ type Entry = { id: string; name: string; description: string; mediaId: string | 
 export function AnnouncementFields({ record, media, timezone }: { record?: Entry | null; media: MediaOption[]; timezone: string }) {
   const options = announcementOptions.parse(record?.options ?? {});
   const form = useForm({ defaultValues: { name: record?.name ?? "", description: record?.description ?? "",
-    published: record ? record.published && record.active : false, priority: options.priority } });
+    priority: options.priority } });
   const [selected, setSelected] = useState(media.find(asset => asset.id === record?.mediaId));
   const [preview, setPreview] = useState(false);
   return <>
     <label>Nombre del aviso<input {...form.register("name")} required maxLength={120} placeholder="Ej. Promoción de fin de semana" /></label>
-    <label className="check"><input type="checkbox" {...form.register("published")} />Activar aviso durante su programación</label>
-    <input type="hidden" name="manageStatus" value="1" /><input type="hidden" name="active" value="on" />
+    <StatusField record={record} />
     <MediaPicker label="Imagen o video del aviso" name="mediaId" initial={media} selected={record?.mediaId ? [record.mediaId] : []}
       onChange={(_, assets) => setSelected(assets[0])} />
     <p className="muted">Recomendado: formato vertical 9:16. Se mostrará completo, sin recorte. Los videos inician sin sonido; el visitante puede activarlo.</p>

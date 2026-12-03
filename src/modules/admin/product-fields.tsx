@@ -6,7 +6,7 @@ import { mapOptionAmounts } from "@/modules/products/options";
 import { VariantEditor } from "@/modules/products/variant-editor";
 import { CategoryOptions, type CategoryOption } from "./category-options";
 import { parseOptions } from "./config";
-import { productStatuses, statusFor } from "./product-status";
+import { StatusField } from "./status-field";
 
 export function ProductFields({ record, category, categories, media, money }: {
   record?: Content & { gallery: { mediaId: string }[] } | null;
@@ -25,9 +25,7 @@ export function ProductFields({ record, category, categories, media, money }: {
       <label>Categoría<select name="productCategory" defaultValue={category ?? ""}>
         <option value="">Sin categoría</option><CategoryOptions categories={categories} />
       </select></label>
-      <label>Estado del registro<select name="productStatus" defaultValue={statusFor(record ?? undefined)}>
-        {Object.entries(productStatuses).map(([value, state]) => <option key={value} value={value}>{state.label}</option>)}
-      </select></label>
+      <StatusField record={record} />
     </section>
     <section className="product-copy-fields" aria-label="Descripciones e ingredientes">
       <h3>Descripciones e ingredientes</h3>
@@ -40,6 +38,6 @@ export function ProductFields({ record, category, categories, media, money }: {
       <MediaPicker label="Fotos y videos del platillo" name="mediaSequence" multiple ordered cover initial={media}
         selected={[...new Set([record?.mediaId, ...record?.gallery.map(item => item.mediaId) ?? []].filter((id): id is string => !!id))]} />
     </section>
-    <label className="check product-availability"><input name="available" type="checkbox" defaultChecked={options.available} />Disponible para agregar al carrito</label>
+    <label className="check product-availability"><input name="available" type="checkbox" defaultChecked={options.available} />Disponible para agregar al pedido</label>
   </div>;
 }

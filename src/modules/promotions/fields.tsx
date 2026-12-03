@@ -1,46 +1,30 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { MediaPicker, type MediaOption } from "@/modules/media/picker";
 import { ProgrammingFields } from "@/modules/hours/programming-fields";
+import { CatalogTargetPicker, type CatalogTarget } from "@/modules/admin/catalog-target-picker";
+import { StatusField } from "@/modules/admin/status-field";
 import { promotion } from "./rules";
 import "./fields.css";
 
 type Entry = { name: string; description: string; mediaId: string | null; gallery: { mediaId: string }[]; published: boolean; active: boolean; options: unknown };
-type Target = { id: string; name: string };
-const normalized = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
-function TargetPicker({ name, title, targets, initial }: { name: string; title: string; targets: Target[]; initial: string[] }) {
-  const [selected, setSelected] = useState(initial);
-  const [query, setQuery] = useState("");
-  const id = useId();
-  const visible = targets.filter(target => normalized(target.name).includes(normalized(query)));
-  return <fieldset className="promotion-targets"><legend>{title}</legend>
-    {selected.map(value => <input key={value} type="hidden" name={name} value={value} />)}
-    <label htmlFor={id}>Buscar categoría o platillo<input id={id} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Escribe para filtrar…" /></label>
-    <small>{selected.length ? `${selected.length} seleccionados` : "Ninguno seleccionado"}</small>
-    {selected.filter(value => !targets.some(target => target.id === value)).map(value => <p key={value} className="muted">Registro no disponible <button type="button" className="button small" onClick={() => setSelected(values => values.filter(id => id !== value))}>Quitar de la selección</button></p>)}
-    <div className="promotion-target-list">{visible.map(target => <label className="check" key={target.id}>
-      <input type="checkbox" checked={selected.includes(target.id)} onChange={event => setSelected(values => event.target.checked ? [...values, target.id] : values.filter(value => value !== target.id))} />{target.name}
-    </label>)}{!visible.length && <p className="muted">No hay coincidencias.</p>}</div>
-  </fieldset>;
-}
-
-export function PromotionFields({ record, media, targets, timezone }: { record?: Entry | null; media: MediaOption[]; targets: Target[]; timezone: string }) {
+export function PromotionFields({ record, media, targets, timezone }: { record?: Entry | null; media: MediaOption[]; targets: CatalogTarget[]; timezone: string }) {
   const options = promotion.parse(record?.options ?? { method: "percent", amount: 10 });
   const [type, setType] = useState<string>(options.method === "multibuy" ? `${options.minimum}x${options.amount}` : options.method);
   const [scope, setScope] = useState(record && !options.targets.length ? "all" : "selected");
+  const [selectedTargets, setSelectedTargets] = useState(options.targets);
+  const [selectedExclusions, setSelectedExclusions] = useState(options.exclusions);
   const [hideOutside, setHideOutside] = useState(options.hideOutside);
-  const form = useForm({ defaultValues: { name: record?.name ?? "", description: record?.description ?? "", restrictions: options.restrictions,
-    published: record ? record.published && record.active : false, banner: options.banner } });
+  const form = useForm({ defaultValues: { name: record?.name ?? "", description: record?.description ?? "", restrictions: options.restrictions } });
   const multiple = type === "2x1" || type === "3x2";
   const legacy = type === "fixed" || type === "price";
   const gated = type === "availability" || hideOutside;
   return <>
     <label>Nombre de la promoción<input {...form.register("name")} required maxLength={120} placeholder="Ej. Miércoles 2×1 en pizzas clásicas" /></label>
-    <label className="check"><input type="checkbox" {...form.register("published")} />Activar promoción durante su programación</label>
-    <input type="hidden" name="manageStatus" value="1" /><input type="hidden" name="active" value="on" />
+    <StatusField record={record} />
     <input type="hidden" name="method" value={multiple ? "multibuy" : type} />
     <input type="hidden" name="priority" value={options.priority} />
     <input type="hidden" name="stacking" value={options.stacking ? "on" : ""} />
@@ -64,12 +48,12 @@ export function PromotionFields({ record, media, targets, timezone }: { record?:
     </fieldset>
     <fieldset><legend>¿Dónde aplica?</legend>
       <label>Selecciona el alcance<select value={scope} onChange={event => setScope(event.target.value)}>
-        <option value="selected">Categorías o platillos específicos</option><option value="all">Todo el catálogo</option>
+        <option value="selected">Categorías, platillos o paquetes específicos</option><option value="all">Todo el catálogo</option>
       </select></label>
       <p className="muted">Una categoría incluye sus subcategorías. Para miércoles, puedes elegir Pizzas y excluir Pizzas clásicas.</p>
-      {scope === "selected" && <TargetPicker name="targets" title="Incluir" targets={targets} initial={options.targets} />}
+      {scope === "selected" && <CatalogTargetPicker name="targets" title="Incluir" targets={targets} initial={options.targets} selected={selectedTargets} onChange={setSelectedTargets} />}
       <details open={options.exclusions.length > 0 || undefined}><summary>Excluir categorías o platillos (opcional)</summary>
-        <TargetPicker name="exclusions" title="No aplica en" targets={targets} initial={options.exclusions} />
+        <CatalogTargetPicker name="exclusions" title="No aplica en" targets={targets} initial={options.exclusions} selected={selectedExclusions} onChange={setSelectedExclusions} />
       </details>
     </fieldset>
     <fieldset><legend>Visibilidad de los platillos</legend>
@@ -81,6 +65,5 @@ export function PromotionFields({ record, media, targets, timezone }: { record?:
     <label>Condiciones adicionales (opcional)<textarea {...form.register("restrictions")} rows={2} maxLength={600} placeholder="Ej. Válido para consumir en restaurante" /></label>
     <MediaPicker label="Fotos y videos (opcional)" name="mediaSequence" multiple ordered cover initial={media}
       selected={[...new Set([record?.mediaId, ...record?.gallery.map(item => item.mediaId) ?? []].filter((id): id is string => !!id))]} />
-    <label className="check"><input type="checkbox" {...form.register("banner")} />Destacar como banner en la sección de promociones</label>
   </>;
 }

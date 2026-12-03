@@ -34,6 +34,9 @@ export async function POST(request: Request) {
     reader.releaseLock();
   }
   const result = orderBody.safeParse(payload);
-  if (!result.success) return Response.json({ error: "Revisa el contenido del carrito." }, { status: 400 });
+  if (!result.success) {
+    const nameMissing = result.error.issues.some(issue => issue.path[0] === "name");
+    return Response.json({ error: nameMissing ? "Indica tu nombre para realizar el pedido." : "Revisa el contenido del pedido." }, { status: 400 });
+  }
   return checkout(result.data);
 }

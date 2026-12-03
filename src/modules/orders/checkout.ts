@@ -26,7 +26,7 @@ export const orderBody = z.object({
     id: z.uuid(), quantity: z.number().int().min(1).max(20),
     selections: defaultSelections, note: lineNote.default(""),
   }).strict()).min(1).max(25),
-  name: z.string().trim().max(80).default(""),
+  name: z.string().trim().min(1, "Indica tu nombre para realizar el pedido.").max(80),
   note: z.string().trim().max(300).default(""),
   confirmation: z.object({ id: z.uuid(), fingerprint: z.string().regex(/^[a-f0-9]{64}$/) }).optional(),
 }).strict();

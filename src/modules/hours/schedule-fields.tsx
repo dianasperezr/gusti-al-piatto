@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { CalendarDays, CalendarX2, Clock3, Utensils } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
+import { CatalogTargetPicker, type CatalogTarget } from "../admin/catalog-target-picker";
 import { behaviorChoices, weekdays } from "../admin/config";
 import type { Schedule } from "./rules";
 
@@ -14,7 +16,8 @@ const types = [
   { value: "closed", title: "Cierre o feriado", Icon: CalendarX2 },
 ] as const;
 
-export function ScheduleFields({ initial, targets }: { initial: Rule; targets: { id: string; name: string }[] }) {
+export function ScheduleFields({ initial, targets }: { initial: Rule; targets: CatalogTarget[] }) {
+  const [selectedTargets, setSelectedTargets] = useState(initial.targets);
   const form = useForm({ defaultValues: {
     mode: initial.mode, date: initial.date, scope: initial.date ? "date" : "weekly",
     days: initial.days.length ? initial.days : week,
@@ -68,9 +71,8 @@ export function ScheduleFields({ initial, targets }: { initial: Rule; targets: {
     </fieldset>
     {mode === "menu" && <fieldset>
       <legend>Aplicar al catálogo</legend>
-      <label>Platillos, categorías, paquetes o promociones<select name="targets" multiple size={5} defaultValue={initial.targets}>
-        {targets.map(target => <option key={target.id} value={target.id}>{target.name}</option>)}
-      </select></label>
+      <CatalogTargetPicker name="targets" title="Selecciona por categoría, platillo, paquete o promoción"
+        targets={targets} initial={initial.targets} selected={selectedTargets} onChange={setSelectedTargets} />
       <div className="field-grid">
         <label>En horario<select name="inside" defaultValue={initial.inside}>
           {behaviorChoices.map(([key, title]) => <option key={key} value={key}>{title}</option>)}

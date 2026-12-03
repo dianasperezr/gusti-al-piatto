@@ -32,8 +32,8 @@ test("un turno nocturno de lunes sigue abierto hasta la hora final del martes", 
 });
 
 test("las reglas dentro del horario respetan prioridad y pueden bloquear pedidos sin ocultar", () => {
-  const rule = { id: "schedule", mode: "menu", position: 0, opens: "07:00", closes: "12:00", days: [1], date: "", targets: ["product"], priority: 3, inside: "featured", outside: "last", blockOutside: true };
-  assert.deepEqual(evaluateRules("2026-11-23T08:00:00", [rule], ["product"]), { behavior: "featured", orderable: true });
+  const rule = { id: "schedule", mode: "menu", position: 0, opens: "07:00", closes: "12:00", days: [1], date: "", targets: ["product"], priority: 3, inside: "normal", outside: "last", blockOutside: true };
+  assert.deepEqual(evaluateRules("2026-11-23T08:00:00", [rule], ["product"]), { behavior: "normal", orderable: true });
   assert.deepEqual(evaluateRules("2026-11-23T12:00:00", [rule], ["product"]), { behavior: "last", orderable: false });
 });
 
@@ -74,7 +74,7 @@ test("las variantes de la lista conservan sus nombres y validan los límites y c
   assert.throws(() => parseGroupFields(JSON.stringify([{ ...variant, choices: [{ name: "Chile", amount: "1.005" }] }])));
 });
 
-test("el desplegable representa todas las combinaciones de estados de platillos existentes", () => {
+test("el desplegable representa los tres estados del catálogo", () => {
   for (const [key, flags] of Object.entries(productStatuses)) {
     assert.equal(statusFor(flags), productStatus.parse(key));
   }

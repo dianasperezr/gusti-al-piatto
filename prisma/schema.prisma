@@ -69,7 +69,6 @@ model Content {
   name          String
   description   String         @default("")
   active        Boolean        @default(true)
-  featured      Boolean        @default(false)
   archivedAt    DateTime?
   slug          String?        @unique
   externalId    String?        @unique
@@ -333,7 +332,6 @@ model Dish {
   category        Category            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   isActive        Boolean             @default(true) @map("is_active")
   isPublished     Boolean             @default(false) @map("is_published")
-  isFeatured      Boolean             @default(false) @map("is_featured")
   sortOrder       Int                 @default(0) @map("sort_order")
   ingredients     String[]            @default([])
   createdAt       DateTime            @default(now()) @map("created_at")
@@ -416,14 +414,13 @@ model Bundle {
   pricingMode BundlePricingMode @map("pricing_mode")
   isActive    Boolean           @default(true) @map("is_active")
   isPublished Boolean           @default(false) @map("is_published")
-  isFeatured  Boolean           @default(false) @map("is_featured")
   createdAt   DateTime          @default(now()) @map("created_at")
   updatedAt   DateTime          @default(now()) @updatedAt @map("updated_at")
   items       BundleItem[]
   media       BundleMedia[]
   promotions  PromotionBundle[]
 
-  @@index([isPublished, isActive, isFeatured])
+  @@index([isPublished, isActive])
   @@map("bundles")
 }
 

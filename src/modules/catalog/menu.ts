@@ -20,8 +20,8 @@ const describeMedia = (media: { id: string; mime: string; thumbnail: string | nu
   poster: media.thumbnail ? mediaUrl(media.id) + "?thumbnail=1" : undefined,
 });
 
-type Ranked = { featured: boolean; last: boolean };
-const rank = (a: Ranked, b: Ranked) => Number(a.last) - Number(b.last) || Number(b.featured) - Number(a.featured);
+type Ranked = { last: boolean };
+const rank = (a: Ranked, b: Ranked) => Number(a.last) - Number(b.last);
 
 async function readMenu(preview = false) {
   const recordsPromise = db().content.findMany({
@@ -30,7 +30,7 @@ async function readMenu(preview = false) {
       { kind: "PROMOTION", options: { path: ["hideOutside"], equals: true } },
     ] },
     select: { id: true, name: true, kind: true, description: true, options: true, position: true, published: true, active: true, archivedAt: true,
-      categoryId: true, subcategoryId: true, featured: true, priceCents: true, slug: true, media: mediaInfo,
+      categoryId: true, subcategoryId: true, priceCents: true, slug: true, media: mediaInfo,
       comboItems: { select: { productId: true, quantity: true } },
       gallery: { orderBy: { position: "asc" }, select: { media: mediaInfo } },
     },
@@ -42,7 +42,7 @@ async function readMenu(preview = false) {
   return { records, visual, assets };
 }
 
-const publicMenuData = unstable_cache(() => readMenu(), ["public-menu-v4"], { tags: [publicMenuTag], revalidate: 60 });
+const publicMenuData = unstable_cache(() => readMenu(), ["public-menu-v5"], { tags: [publicMenuTag], revalidate: 60 });
 const renderMenuData = cache(publicMenuData);
 
 export async function getMenu(date = new Date(), preview = false, fresh = false) {
@@ -66,8 +66,7 @@ export async function getMenu(date = new Date(), preview = false, fresh = false)
     const { scheduleId } = parseOptions("CATEGORY", record.options);
     return [record.id, { record, scheduleId }];
   }));
-  const rankWith = (behavior: string, featured: boolean) => ({
-    featured: behavior === "featured" || (behavior === "normal" && featured),
+  const rankWith = (behavior: string) => ({
     last: behavior === "last",
   });
 
@@ -75,7 +74,7 @@ export async function getMenu(date = new Date(), preview = false, fresh = false)
     const state = evaluateRules(now, schedules, [record.id, scheduleId]);
     return state.behavior === "hidden" ? [] : [{
       id: record.id, name: record.name, description: record.description, media: describeMedia(record.media),
-      ...rankWith(state.behavior, record.featured),
+      ...rankWith(state.behavior),
     }];
   }).sort(rank);
 
@@ -88,7 +87,7 @@ export async function getMenu(date = new Date(), preview = false, fresh = false)
     const scopeLabel = (offer.targets.length ? "Aplica en: " + (names(offer.targets) || "platillos seleccionados") : "Aplica en todo el catálogo") +
       (offer.exclusions.length ? ". Excepto: " + (names(offer.exclusions) || "platillos excluidos") : "");
     return [{ ...offer, id: record.id, name: record.name, scopeLabel, description: record.description, media: describeMedia(record.media),
-      ...rankWith(state.behavior, record.featured) }];
+      ...rankWith(state.behavior) }];
   }).sort(rank);
   const offersFor = (ids: Array<string | null>): Offer[] =>
     offerCards.filter(offer => matchesPromotion(offer, ids))
@@ -122,7 +121,7 @@ export async function getMenu(date = new Date(), preview = false, fresh = false)
       categoryId: record.categoryId, subcategory: sub?.record.name ?? null,
       priceCents: record.priceCents ?? 0,
       available: data.available && state.orderable && (parentBehavior?.orderable ?? true) && (subBehavior?.orderable ?? true),
-      ...rankWith(state.behavior, record.featured),
+      ...rankWith(state.behavior),
       offers: offersFor([record.id, record.categoryId, record.subcategoryId]),
     };
     items.push(item);
@@ -148,7 +147,7 @@ export async function getMenu(date = new Date(), preview = false, fresh = false)
       available: data.available && state.orderable && record.comboItems.length > 0 &&
         (data.priceMode !== "calculated" || sum <= 100_000_000) &&
         record.comboItems.every(({ productId }) => productRefs.get(productId)?.available),
-      ...rankWith(state.behavior, record.featured), offers: offersFor([record.id]),
+      ...rankWith(state.behavior), offers: offersFor([record.id]),
     });
   }
   const hours = schedules.filter(rule => rule.mode !== "menu");

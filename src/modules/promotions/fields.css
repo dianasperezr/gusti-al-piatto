@@ -1,6 +1,2 @@
-.action-form .promotion-benefit, .action-form .promotion-targets { display: grid; gap: .75rem; min-width: 0; }
+.action-form .promotion-benefit { display: grid; gap: .75rem; min-width: 0; }
 .promotion-explanation { padding: .9rem; background: #f1f5eb; color: #35442c; border-radius: .65rem; line-height: 1.6; }
-.promotion-target-list { display: grid; gap: .4rem; max-height: 17rem; overflow-y: auto; overscroll-behavior: contain; }
-.promotion-target-list .check { min-height: 42px; padding: .5rem; border-radius: .5rem; overflow-wrap: anywhere; }
-.promotion-target-list .check:has(input:checked) { background: #edf3e5; }
-.promotion-target-list input { flex: none; }
