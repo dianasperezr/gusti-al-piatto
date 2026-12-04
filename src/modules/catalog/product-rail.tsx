@@ -14,8 +14,8 @@ const subscribeMotion = (callback: () => void) => {
 const readMotion = () => window.matchMedia(motionQuery).matches;
 const serverMotion = () => true;
 
-export function ProductRail({ children, label, autoplay = false, seconds = 5 }: {
-  children: ReactNode; label: string; autoplay?: boolean; seconds?: number;
+export function ProductRail({ children, label, introduction, autoplay = false, seconds = 5 }: {
+  children: ReactNode; label: string; introduction?: ReactNode; autoplay?: boolean; seconds?: number;
 }) {
   const track = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -47,15 +47,18 @@ export function ProductRail({ children, label, autoplay = false, seconds = 5 }: 
   }, [autoplay, paused, reducedMotion, seconds, count]);
 
   return <div className="product-rail" role="region" aria-roledescription="carrusel" aria-label={label}>
-    {count > 1 && <div className="product-rail-controls">
-      <small>Desliza para ver más</small>
+    <div className="product-rail-controls">
+      <h3 className="group-title">{label}</h3>
+      {count > 1 && <div className="product-rail-buttons">
       {autoplay && <button type="button" className="button small" disabled={reducedMotion} aria-controls={id}
         aria-label={(paused || reducedMotion ? "Iniciar" : "Pausar") + " avance automático de " + label}
         title={reducedMotion ? "El dispositivo tiene activada la preferencia de reducir movimiento" : undefined}
         onClick={() => setPaused(value => !value)}>{paused || reducedMotion ? <Play size={16} /> : <Pause size={16} />}{paused || reducedMotion ? "Pausado" : "Pausar"}</button>}
       <button type="button" className="button small" aria-controls={id} aria-label={"Platillos anteriores de " + label} onClick={() => { setPaused(true); move(-1, !reducedMotion); }}><ChevronLeft size={20} /></button>
       <button type="button" className="button small" aria-controls={id} aria-label={"Platillos siguientes de " + label} onClick={() => { setPaused(true); move(1, !reducedMotion); }}><ChevronRight size={20} /></button>
-    </div>}
+      </div>}
+    </div>
+    {introduction}
     <div ref={track} id={id} className="product-rail-track" tabIndex={count > 1 ? 0 : undefined} aria-label={"Desplazar platillos de " + label}
       onPointerEnter={event => { if (event.pointerType === "mouse") hover.current = true; }}
       onPointerLeave={() => { hover.current = false; if (drag.current && !drag.current.moved) drag.current = null; }}

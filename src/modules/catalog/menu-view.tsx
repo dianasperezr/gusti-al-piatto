@@ -334,11 +334,13 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
       ).includes(search)).slice(0, limit);
       if (!items.length) return [];
       const anchor = anchorFor(group.id);
-      return [<section key={group.id} className="menu-group" id={anchor ? group.id : undefined}>
-        <h3 className="group-title">{group.name}</h3>
+      const introduction = <>
         {group.media && <div className="section-image"><ItemMedia media={group.media} name={group.name} /></div>}
         {group.description && <p className="muted">{group.description}</p>}
-        {presentation.layout === "carousel" ? <ProductRail label={group.name} autoplay={presentation.autoplay} seconds={presentation.autoplaySeconds}>
+      </>;
+      return [<section key={group.id} className="menu-group" id={anchor ? group.id : undefined}>
+        {presentation.layout !== "carousel" && <><h3 className="group-title">{group.name}</h3>{introduction}</>}
+        {presentation.layout === "carousel" ? <ProductRail label={group.name} introduction={introduction} autoplay={presentation.autoplay} seconds={presentation.autoplaySeconds}>
           {items.map(item => card(item, anchor))}
         </ProductRail> : <div className="menu-grid">{items.map(item => card(item, anchor))}</div>}
       </section>];
@@ -530,7 +532,6 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
         groups.set(group, [...groups.get(group) ?? [], item]);
       }
       return [...groups].map(([group, entries]) => <div key={group} className="menu-group">
-        {groups.size > 1 && <h3 className="group-title">{group}</h3>}
         <ProductRail label={group} autoplay={section.autoplay} seconds={section.autoplaySeconds}>{entries.map(item => card(item))}</ProductRail>
       </div>);
     };
