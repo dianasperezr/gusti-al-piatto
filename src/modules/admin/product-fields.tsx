@@ -17,7 +17,6 @@ export function ProductFields({ record, category, categories, media, money }: {
   return <div className="product-editor-fields">
     <input type="hidden" name="pricingCurrency" value="MXN" />
     <section className="product-main-fields" aria-label="Datos principales">
-      <label className="product-sheet-id">ID de Google Sheets<input name="externalId" maxLength={160} defaultValue={record?.externalId ?? ""} placeholder="Opcional" /></label>
       <div className="product-name-price">
         <label>Nombre del platillo<input name="name" required maxLength={120} defaultValue={record?.name} placeholder="Ej. Pizza margarita" /></label>
         <label>Precio (MXN)<input name="price" type="number" min="0" max="1000000" step="0.01" required defaultValue={(toMxn(record?.priceCents ?? 0) / 100).toFixed(2)} /></label>

@@ -41,13 +41,6 @@ export const options = {
     label: short,
     url: link,
   }),
-  TEMPLATE: z.object({
-    background: color, foreground: color, accent: color, format: z.enum(["portrait", "square"]),
-    content: z.enum(["menu", "bundles", "promotions"]).default("menu"),
-    headline: short.default(""),
-    logoId: z.union([z.uuid(), z.literal("")]).default(""),
-    logoPosition: z.enum(["left", "center", "right"]).default("right"),
-  }),
   DESIGN: z.object({ eyebrow: short, accent: color, background: color, logoId: z.union([z.uuid(), z.literal("")]) }),
   CONTACT: z.object({
     ...orderSettings,
@@ -147,20 +140,6 @@ export const panels: Record<string, Panel> = {
     ] },
     { name: "label", label: "Texto del enlace", type: "text", initial: "", optional: true },
     { name: "url", label: "Destino del enlace", type: "url", initial: "", optional: true },
-  ] },
-  plantillas: { title: "Plantillas y exportaciones", kind: "TEMPLATE", media: true, fields: [
-    { name: "headline", label: "Titular de la plantilla", type: "text", initial: "", optional: true },
-    { name: "logoId", label: "Logotipo de la plantilla", type: "image", initial: "", optional: true },
-    { name: "logoPosition", label: "Posición del logotipo", type: "select", initial: "right", choices: [
-      ["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"],
-    ] },
-    { name: "content", label: "Contenido de la pieza", type: "select", initial: "menu", choices: [
-      ["menu", "Carta completa"], ["bundles", "Paquetes"], ["promotions", "Promociones"],
-    ] },
-    { name: "background", label: "Fondo", type: "color", initial: "#f8f4e9" },
-    { name: "foreground", label: "Texto", type: "color", initial: "#242720" },
-    { name: "accent", label: "Acento", type: "color", initial: "#a84027" },
-    { name: "format", label: "Formato", type: "select", initial: "portrait", choices: [["portrait", "Vertical"], ["square", "Cuadrado"]] },
   ] },
   pedidos: { title: "Pedidos y WhatsApp", kind: "CONTACT", singleton: true, admin: true, fields: [
     { name: "deliveryEnabled", label: "Ofrecer pedidos a domicilio", type: "checkbox", initial: false },

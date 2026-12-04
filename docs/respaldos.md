@@ -6,7 +6,7 @@ El respaldo diario combina un volcado lógico de PostgreSQL, el volumen multimed
 
 1. Instala restic y habilita el CLI de Docker Compose en el host. Prepara un repositorio en otro proveedor o servidor. Guarda sus credenciales y la contraseña de cifrado en el gestor de secretos y conserva un acceso de recuperación fuera del VPS.
 2. Copia `ops/backup/gusti-backup.env.example` a `/etc/gusti-backup.env`, con propietario root y modo `0600`. Configura el repositorio y sus credenciales. Guarda la contraseña en `RESTIC_PASSWORD_FILE` con modo `0600`. Inicializa un repositorio nuevo con `restic init` en una sesión que tenga esas variables disponibles.
-3. Apunta `GUSTI_PROJECT_DIR`, `GUSTI_COMPOSE_PROJECT` y `GUSTI_ENV_FILE` al proyecto **ya desplegado**. Comprueba con `docker compose ps` que usas los mismos servicios y volúmenes de Coolify. Si Coolify inyecta secretos desde su panel, prepara el archivo protegido con los valores efectivos, incluida `INTEGRATION_ENCRYPTION_KEY`. Actualízalo cuando cambie la configuración. Registra la revisión con `GUSTI_RELEASE` si el checkout carece de metadatos de Git.
+3. Apunta `GUSTI_PROJECT_DIR`, `GUSTI_COMPOSE_PROJECT` y `GUSTI_ENV_FILE` al proyecto **ya desplegado**. Comprueba con `docker compose ps` que usas los mismos servicios y volúmenes de Coolify. Si Coolify inyecta secretos desde su panel, prepara el archivo protegido con los valores efectivos. Actualízalo cuando cambie la configuración. Registra la revisión con `GUSTI_RELEASE` si el checkout carece de metadatos de Git.
 4. Instala y verifica el servicio. El temporizador se ejecuta a las 03:00 de Ciudad de México y recupera una ejecución omitida tras un reinicio.
 
 ```bash

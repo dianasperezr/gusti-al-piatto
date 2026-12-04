@@ -11,7 +11,7 @@
 .product-editor-fields { display: grid; gap: 1.25rem; }
 .product-main-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
 .product-main-fields > label, .product-name-price { padding: .7rem; border: 1px solid var(--outline); border-radius: .75rem; background: #f8f7f1; }
-.product-main-fields .product-sheet-id, .product-main-fields .product-name-price { grid-column: 1 / -1; }
+.product-main-fields .product-name-price { grid-column: 1 / -1; }
 .product-name-price { display: grid; grid-template-columns: minmax(0, 1fr) minmax(7rem, .4fr); gap: .65rem; }
 .product-main-fields label { min-width: 0; font-size: .8rem; }
 .product-main-fields :is(input, select) { min-width: 0; width: 100%; background: #fff; }

@@ -26,7 +26,7 @@ Entra al panel, publica una categoría y un platillo y ajusta el diseño y las m
 
 El pedido se guarda en el navegador. El servidor comprueba la disponibilidad y calcula el importe a partir del catálogo vigente. El cliente abre WhatsApp con el mensaje, y la confirmación se realiza en esa conversación.
 
-El rol Administrador gestiona cuentas, auditoría, integraciones, monedas y pedidos. El rol Editor administra el contenido y puede descargar las exportaciones. Las cuentas nuevas se crean en el panel y su acceso se puede desactivar.
+El rol Administrador gestiona cuentas, auditoría, monedas y pedidos. El rol Editor administra el contenido. Las cuentas nuevas se crean en el panel y su acceso se puede desactivar.
 
 ## Docker y Coolify
 
@@ -40,24 +40,6 @@ curl -fsS http://localhost:3000/api/health
 ```
 
 La aplicación espera a PostgreSQL y aplica las migraciones antes de abrir el puerto. En producción usa `docker-compose.yml` sin el override local. Antes de actualizar una instalación antigua, identifica y adopta los volúmenes existentes siguiendo el manual. Consulta el [procedimiento de respaldo y recuperación](docs/respaldos.md) para activar las copias externas.
-
-## Integraciones
-
-### Google Sheets
-
-Habilita Sheets API, crea una cuenta de servicio de Google y comparte la hoja con esa cuenta como editora. Crea una pestaña dedicada llamada `Gusti`. Configura `GOOGLE_SHEETS_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL` y `GOOGLE_SERVICE_ACCOUNT_KEY` en el servidor. La clave admite saltos de línea reales o secuencias literales `\n`.
-
-En **Google Sheets**, envía primero el catálogo para crear los encabezados. Importa los cambios después de editar la pestaña. Conserva los UUID y usa `CATEGORY` o `PRODUCT` en «Tipo». Puedes agregar filas con UUID nuevos y únicos. La importación aplica los datos por ID, conserva los archivos asociados y deja intactos los registros de las filas omitidas. El panel pide confirmación explícita si detecta cambios en el destino desde la última sincronización. Evita editar la pestaña mientras corre una exportación.
-
-[Documentación oficial de Google Sheets API](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/batchUpdate).
-
-### Canva
-
-Registra una integración de Canva y concede `design:content:write`. Configura `CANVA_CLIENT_ID`, `CANVA_CLIENT_SECRET` y `CANVA_REDIRECT_URI` (URL exacta de `/api/admin/canva/callback`). Genera una clave con `openssl rand -hex 32` y guárdala en `INTEGRATION_ENCRYPTION_KEY`. Conserva la clave para poder leer las autorizaciones guardadas.
-
-Conecta una cuenta desde el panel, publica una plantilla, envía el PDF y consulta el resultado para abrirlo en Canva. La cuenta y la aplicación deben tener acceso a la API de importación. Las descargas propias de PDF y PNG están disponibles desde **Plantillas y exportaciones**.
-
-[Documentación oficial de Canva para importación de diseños](https://www.canva.dev/docs/apps/rest-apis/reference/design-imports/create-design-import-job/).
 
 ## Verificación
 
@@ -116,11 +98,11 @@ El detalle muestra una sola promoción entre las que corresponden al platillo, r
 
 ## Rendimiento y controles de seguridad
 
-- El menú usa la caché de datos de Next.js para el catálogo publicado, con invalidación al guardar, publicar, sincronizar o cambiar archivos. La disponibilidad se evalúa a la hora de cada respuesta. La confirmación del pedido vuelve a consultar PostgreSQL y valida cantidades, variantes e importes.
+- El menú usa la caché de datos de Next.js para el catálogo publicado, con invalidación al guardar, publicar o cambiar archivos. La disponibilidad se evalúa a la hora de cada respuesta. La confirmación del pedido vuelve a consultar PostgreSQL y valida cantidades, variantes e importes.
 - Las imágenes subidas se normalizan a WebP y la mayoría se carga de forma diferida. Los videos del catálogo muestran una portada y descargan el archivo al pulsar Reproducir; el video de un aviso descarga y comienza a reproducirse cuando se abre su ventana.
 - El panel pagina catálogo, multimedia, cuentas, auditoría e historial de solicitudes. Los filtros de catálogo buscan en toda la base. Los editores cargan solo los archivos ya asociados y buscan otros archivos cuando lo solicitas.
 - El pedido acepta JSON del mismo origen con un máximo de 32 KiB. El límite es de 180 solicitudes por minuto por proceso. Puedes habilitar 30 por minuto por cliente con `ORDER_TRUST_PROXY=true` solo si el proxy sobrescribe `X-Real-IP` y la aplicación solo recibe tráfico a través de ese proxy. En varias réplicas aplica además un límite compartido en el proxy.
-- Las sesiones administrativas usan cookies HttpOnly y tokens guardados como hashes. El inicio de sesión limita intentos en PostgreSQL. Las exportaciones y operaciones de Sheets tienen límites propios. Sheets conserva la autorización de administrador y rechaza otra sincronización mientras una está en curso.
+- Las sesiones administrativas usan cookies HttpOnly y tokens guardados como hashes. El inicio de sesión limita intentos en PostgreSQL.
 
 ## Esquema PostgreSQL y datos de prueba
 
@@ -140,41 +122,36 @@ La semilla es idempotente. Incluye una categoría, un platillo con variantes y c
 
 ## Administración del catálogo
 
-- La barra lateral agrupa el catálogo, las herramientas de operación y las integraciones. **Configuración** reúne usuarios y auditoría. **Vista previa** abre el borrador privado en otra pestaña y **Menú** abre la carta publicada.
+- La barra lateral agrupa el catálogo, las herramientas de operación y la configuración. **Configuración** reúne usuarios y auditoría. **Vista previa** abre el borrador privado en otra pestaña y **Menú** abre la carta publicada.
 - **Platillos**, **Categorías**, **Paquetes**, **Promociones** y **Horarios** muestran el listado en el área principal. **Agregar nuevo registro** y **Editar** abren el formulario en una ventana. Usa los filtros y el menú de estado de cada fila. Selecciona varias filas para aplicar cambios en lote y usa el asa o los botones de subir y bajar para ordenar.
 - **Estado del registro** ofrece solo **Activo**, **Borrador** y **Desactivado** en platillos, categorías, paquetes, promociones, horarios y avisos. El listado, los filtros y las acciones en lote usan los mismos estados. Activo habilita el registro respetando sus horarios, relaciones y disponibilidad para el pedido. Borrador y Desactivado no lo publican. Las casillas del listado seleccionan registros para acciones en lote; no cambian su estado.
 - El orden se administra desde el listado; el formulario ya no pide un número. Los registros nuevos y las copias se agregan al final, y editar conserva la posición. Al guardar aparece una confirmación con un botón para volver al listado.
 - La búsqueda filtra automáticamente al escribir y los selectores se aplican al cambiar. En **Platillos**, la barra superior permite cambiar de categoría rápidamente y conserva los demás filtros.
-- **Duplicar** crea un borrador con la configuración, variantes, precios, multimedia y componentes del registro. Genera otro UUID y slug, y deja libre el identificador externo de Sheets. En categorías se copia la categoría seleccionada, sin duplicar sus subcategorías ni platillos.
+- **Duplicar** crea un borrador con la configuración, variantes, precios, multimedia y componentes del registro. Genera otro UUID y slug internos. En categorías se copia la categoría seleccionada, sin duplicar sus subcategorías ni platillos.
 - Al seleccionar registros aparecen los botones **Duplicar** y **Eliminar**, además del icono de papelera en cada fila seleccionada. Eliminar pide confirmación y borra definitivamente; **Desactivado** permite conservar el registro sin habilitarlo. **Archivo anterior** permite recuperar registros archivados antes de esta versión como borradores. Si otro elemento utiliza un registro seleccionado, el panel indica qué relación debes retirar primero. Los archivos de la biblioteca y las solicitudes históricas se conservan.
 - **Categorías** muestra el árbol completo de categorías y subcategorías. Arrastra con el asa para ordenar entre hermanos, suelta en la zona de una categoría principal para anidar o en **Categorías principales** para sacar una subcategoría. El selector de ubicación permite lo mismo sin arrastrar. Se admiten dos niveles y los platillos asociados acompañan a su categoría. Antes de anidar una categoría con subcategorías, mueve esas subcategorías a otra ubicación.
 - En un platillo, el desplegable de categoría muestra las subcategorías debajo de su categoría padre y el identificador de URL se genera al guardar.
 - En **Variantes y complementos**, pulsa **Agregar variante** o **Editar** para abrir el subpanel. Usa mínimo 0 para un grupo opcional. **Guardar variante** la aplica al formulario del platillo. Elige **Borrador** y pulsa **Guardar cambios** para guardar un platillo sin activarlo.
 - Captura el precio y los importes adicionales del platillo en MXN. Puedes entrar a **Monedas y precios** para ajustar la conversión visible en USD.
-- El registro de platillos reúne ID de Sheets, nombre y precio, categoría y estado en recuadros compactos. Debajo aparecen descripciones, ingredientes, variantes, multimedia y disponibilidad para el pedido. La información alimentaria deja de mostrarse.
+- El registro de platillos muestra nombre, precio, categoría y estado. Debajo aparecen descripciones, ingredientes, variantes, multimedia y disponibilidad para el pedido. La información alimentaria deja de mostrarse en el editor.
 - Cada opción de variante admite una fotografía opcional desde la biblioteca. Aparece junto al selector del cliente y conserva su adicional. Guarda la variante y después el platillo para publicar los cambios.
 - Los filtros del listado administrativo muestran solo categorías principales; la columna **Tipo** indica la categoría y subcategoría del platillo.
 - El catálogo público aprovecha el ancho disponible en escritorio y tablet, con márgenes laterales. En móvil, las tarjetas muestran la fotografía, el nombre, la descripción corta completa y la acción de pedido; el precio se consulta al abrir el detalle. El detalle conserva el precio y muestra únicamente la descripción larga bajo **Descripción completa**, si está capturada.
 - El listado de platillos muestra el precio base en MXN y sus variantes junto al nombre. Pulsa el importe con el lápiz para editarlo y **Guardar** para confirmar sin abrir el formulario completo. Las filas separan platillo, categoría, precio, estado y acciones; en pantallas estrechas se reorganizan en bloques.
 - En **Horarios**, elige horario general, horario de menú o cierre. Selecciona días en la semana o una fecha específica. Para un feriado elige **Cierre o feriado**, marca **Todo el día** y publica la regla. Para un turno como desayuno puedes elegir **Horario de menú** y asignarlo a las categorías o platillos correspondientes. En reglas simultáneas de menú gana la de mayor prioridad que esté dentro de horario.
 - En **Promociones**, selecciona directamente porcentaje, 2×1, 3×2 o disponibilidad por días, con alcance y exclusiones. Los complementos se cobran aparte. Las promociones anteriores de precio fijo por grupo siguen respetando su cantidad y precio guardados.
-- Los **paquetes** admiten precio fijo o calculado a partir de sus componentes y cantidades. Publica una plantilla de paquetes o promociones para descargar un PDF/PNG o enviar el PDF a Canva.
+- Los **paquetes** admiten precio fijo o calculado a partir de sus componentes y cantidades.
 - En **Multimedia**, sube imágenes o videos MP4, MOV y WebM. El medio principal aparece primero en el carrusel del platillo, seguido de la galería en el orden elegido. Los límites se ajustan con `MEDIA_MAX_MB` y `MEDIA_VIDEO_MAX_SECONDS`. Las cargas utilizan la imagen completa, sin controles de recorte ni portada manual.
 - En los editores, **Seleccionar archivo** abre la biblioteca con miniaturas y búsqueda. Una carga desde esa ventana queda seleccionada en el editor. Guarda el platillo o el diseño para aplicar la selección.
-- **Fotos y videos** reúne portada y galería en una sola lista para platillos, categorías, paquetes, promociones y plantillas. El primer archivo es la portada; arrastra los archivos o usa las flechas para ordenarlos. La biblioteca admite soltar uno o varios archivos dentro de su ventana y muestra los errores de cada carga. El logotipo de las plantillas mantiene su selector propio.
+- **Fotos y videos** reúne portada y galería en una sola lista para platillos, categorías, paquetes y promociones. El primer archivo es la portada; arrastra los archivos o usa las flechas para ordenarlos. La biblioteca admite soltar uno o varios archivos dentro de su ventana y muestra los errores de cada carga.
 - Las tarjetas del menú muestran únicamente la portada estática (o la miniatura si la portada es un video). La galería y la reproducción de videos están en el detalle del platillo o paquete.
 - El detalle presenta la galería a todo el ancho disponible en un marco 16:9, con la imagen completa sin recorte ni deformación. Las imágenes con otra proporción dejan márgenes dentro del marco.
 - El detalle móvil se abre como un panel inferior con nombre, precio base y cierre accesibles al desplazarse. Las variantes con fotos se presentan en dos columnas; las opciones sin fotos usan filas. La barra de agregar indica las selecciones obligatorias pendientes y permanece accesible durante la elección.
 - Puedes seleccionar o arrastrar varios archivos a la cola multimedia. Cada archivo muestra una miniatura y el resultado de su carga. La biblioteca muestra tarjetas con vista previa, búsqueda, reemplazo y eliminación; las imágenes conservan su proporción y se optimizan a WebP.
-- La nueva hoja de Sheets usa las columnas A a K, con precio en moneda base e identificador externo. El UUID sigue siendo la clave de sincronización. Al migrar una hoja anterior, envía el catálogo para actualizar los encabezados y verifica la pestaña antes de volver a importar.
 
 Las imágenes, videos y miniaturas nuevas viven bajo `/app/storage/uploads/` en Docker. Los archivos cargados antes del cambio siguen leyéndose desde su ubicación anterior en el mismo volumen.
 
 Docker instala FFmpeg y FFprobe. En ejecución local, coloca las dos herramientas de tu plataforma en `.local-tools/bin/` o instálalas en `PATH`. Puedes definir `FFMPEG_PATH` y `FFPROBE_PATH` para priorizar rutas específicas. Ejecuta `pnpm media:check` para verificar ambas herramientas y el codificador H.264. [Distribuciones de FFmpeg](https://ffmpeg.org/download.html).
-
-## Plantillas y exportaciones
-
-En **Exportaciones**, crea o edita una plantilla y elige su contenido, formato y colores. Escribe un titular, por ejemplo «Menú del día», y selecciona el logotipo y su posición. Publica la plantilla y descarga el PDF o el PNG. La cuadrícula usa las fotografías asociadas, agrupa los platillos por categoría y repite el encabezado al paginar. Canva importa el mismo PDF.
 
 ## Constructor visual y monedas
 
@@ -204,7 +181,7 @@ Las secciones de categorías, platillos, menú del día, paquetes y promociones 
 
 En **Monedas y precios**, habilita USD si quieres mostrarlo junto a MXN y registra el tipo de cambio en cualquiera de las dos direcciones. MXN es la moneda base. Si una instalación tenía USD como base, al guardar la configuración convierte los importes del catálogo a MXN con el tipo de cambio anterior. El servidor registra la fecha cuando cambia el valor o la dirección. Puedes configurar el redondeo de conversiones y mostrar símbolos, códigos ISO o ambos. La selección del cliente dura lo que dura la sesión de la pestaña.
 
-Los precios alternativos se derivan del único importe en moneda base. Los precios fijos USD heredados se conservan en la base de datos como datos históricos. La columna histórica de USD en Google Sheets se deja vacía en las exportaciones nuevas. El servidor vuelve a calcular el pedido y conserva en la cotización el total base y el tipo de cambio aplicado. El mensaje usa siempre el código ISO de la moneda seleccionada y distingue conversión de referencia de tipo de cambio garantizado.
+Los precios alternativos se derivan del único importe en moneda base. Los precios fijos USD heredados se conservan en la base de datos como datos históricos. El servidor vuelve a calcular el pedido y conserva en la cotización el total base y el tipo de cambio aplicado. El mensaje usa siempre el código ISO de la moneda seleccionada y distingue conversión de referencia de tipo de cambio garantizado.
 
 ## Pedido y solicitudes por WhatsApp
 
@@ -238,12 +215,12 @@ pnpm dev --hostname 127.0.0.1
 Usa `admin@gusti.test` y `Gusti-Demo-Local-2026` para el panel. Las credenciales y el
 número para WhatsApp son ficticios y están reservados al entorno local. La semilla
 agrega categorías, platillos, variantes, un paquete, una promoción, horarios,
-monedas, multimedia, un diseño publicado y una plantilla de exportación.
+monedas, multimedia, un diseño publicado.
 
 ## Actualización de estados del catálogo
 
 La migración `20261202020000_simplify_catalog_status` elimina únicamente los indicadores de destacado de `Content`, `dishes` y `bundles`, y el resaltado de banners de promociones. Los horarios con comportamiento «Destacar» pasan a «Mostrar normalmente»; conservan fechas, días, alcance y bloqueo del pedido. Las secciones antiguas de destacados pasan a catálogo con sus textos, imágenes, orden y filtros existentes.
 
-Respalda la base y ejecuta `pnpm db:deploy` y `pnpm db:generate` antes de iniciar esta versión; Compose aplica la migración al arrancar. Se conservan los estados de publicación y actividad existentes, los productos, precios, variantes, relaciones, archivos e historial. Un registro antes destacado mantiene su disponibilidad anterior. Google Sheets conserva su columna de publicación y no cambia el indicador interno de actividad de registros existentes.
+Respalda la base y ejecuta `pnpm db:deploy` y `pnpm db:generate` antes de iniciar esta versión; Compose aplica la migración al arrancar. Se conservan los estados de publicación y actividad existentes, los productos, precios, variantes, relaciones, archivos e historial. Un registro antes destacado mantiene su disponibilidad anterior.
 
 Después de aplicar una migración durante el desarrollo, regenera Prisma y reinicia `pnpm dev` antes de continuar en el panel. El proceso abierto puede conservar módulos del cliente anterior y consultar columnas retiradas. Ante ese error no restaures datos ni vuelvas a crear columnas: comprueba la migración y reinicia el servidor con el cliente actualizado.

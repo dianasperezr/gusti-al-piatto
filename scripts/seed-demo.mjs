@@ -86,9 +86,6 @@ try {
     await save({ id: id(31), kind: "PROMOTION", name: "10% en pizzas", description: "Una muestra de descuento aplicado al pedido.",
       options: { method: "percent", amount: 10, targets: [id(3)] } });
     await save({ id: id(32), kind: "HOURS", name: "Horario del restaurante", options: { opens: "12:00", closes: "22:00", mode: "restaurant" } });
-    await save({ id: id(33), kind: "TEMPLATE", name: "Carta italiana", options: {
-      background: "#f8f4e9", foreground: "#303d2c", accent: "#a84027", format: "portrait", content: "menu",
-    } });
     await save({ id: "contact", kind: "CONTACT", name: "Contacto y pedidos", options: {
       whatsapp: "12025550114", countryCode: "1", ordering: true, cartEnabled: true, respectHours: false,
       address: "Ciudad de México · Dirección ficticia", phone: "", instagram: "", facebook: "",

@@ -85,7 +85,6 @@ export async function saveContent(section: string, suppliedId: string | null, _:
     const priced = panel.kind === "PRODUCT" || panel.kind === "COMBO";
     const priceCents = priced ? decimalCents(String(values.price || "0")) : null;
     const legacySubcategory = isProduct && !usesCategoryPicker && values.subcategoryId ? z.uuid().parse(values.subcategoryId) : null;
-    const externalId = panel.kind === "PRODUCT" && values.externalId ? z.string().trim().min(1).max(160).parse(values.externalId) : null;
     if (panel.kind === "COMBO" && content.published && !comboIds.length) {
       return { error: "Selecciona al menos un platillo para publicar el paquete." };
     }
@@ -210,7 +209,7 @@ export async function saveContent(section: string, suppliedId: string | null, _:
 
       const active = status?.active ?? (!form.has("manageStatus") || values.active === "on");
       const data = { ...content, categoryId, subcategoryId, options: storedOptions, active,
-        priceCents: storedPrice, slug, externalId };
+        priceCents: storedPrice, slug };
       const record = panel.singleton && id
         ? await tx.content.upsert({ where: { id }, update: data, create: { ...data, id, kind: panel.kind } })
         : id
@@ -234,7 +233,7 @@ export async function saveContent(section: string, suppliedId: string | null, _:
   } catch (error) {
     if (error instanceof z.ZodError) return { error: error.issues[0]?.message ?? "Revisa los campos." };
     if (error instanceof Error && /^(Selecciona|Revisa)/.test(error.message)) return { error: error.message };
-    return { error: "No se pudo guardar. Comprueba las referencias y que el identificador externo sea único." };
+    return { error: "No se pudo guardar. Comprueba los datos y las referencias del registro." };
   }
   invalidatePublicMenu();
   revalidatePath(`/admin/${section}`);

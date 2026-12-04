@@ -168,8 +168,6 @@ button:disabled { opacity: .55; }
 .admin-list a { text-decoration: underline; }
 .admin-list small, .admin-list time, .record-link small { color: var(--quiet); font-size: .875rem; }
 .admin-list .action-form { margin-top: 0; }
-.admin-integration { display: grid; gap: .95rem; }
-.admin-integration form { margin-top: .75rem; }
 .login-page { min-height: 100dvh; display: grid; place-items: center; padding: 1.2rem; background: #dfE4d6; }
 .login-card { width: min(100%, 420px); padding: clamp(1.25rem, 6vw, 2.1rem); }
 .login-card h1 { font-size: clamp(2.2rem, 5vw, 2.9rem); margin: 1.35rem 0; }

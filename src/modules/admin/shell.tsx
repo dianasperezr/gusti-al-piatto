@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
-  ArrowUpRight, AudioLines, CalendarClock, ChevronDown, CircleDollarSign, FileImage, Grid2x2,
-  Images, LayoutDashboard, LogOut, BookOpen, Palette, Sandwich, Settings, Sheet, ShoppingBag, Sparkles, Utensils, Megaphone,
+  ArrowUpRight, CalendarClock, ChevronDown, CircleDollarSign, Grid2x2,
+  Images, LayoutDashboard, LogOut, BookOpen, Palette, Sandwich, Settings, ShoppingBag, Sparkles, Utensils, Megaphone,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { signOut } from "@/modules/auth/actions";
@@ -21,10 +21,8 @@ const groups = [
     ["multimedia", "/admin/multimedia", "Multimedia", Images], ["diseno", "/admin/diseno", "Diseño del sitio", Palette],
     ["pedidos", "/admin/pedidos", "Pedidos y WhatsApp", ShoppingBag, true],
     ["monedas", "/admin/monedas", "Monedas y precios", CircleDollarSign, true],
-    ["plantillas", "/admin/plantillas", "Exportaciones", FileImage],
   ] },
-  { name: "Integraciones y ajustes", items: [
-    ["sheets", "/admin/sheets", "Google Sheets", Sheet, true], ["canva", "/admin/canva", "Canva", AudioLines, true],
+  { name: "Herramientas y ajustes", items: [
     ["configuracion", "/admin/configuracion", "Configuración", Settings, true],
   ] },
 ] as const;

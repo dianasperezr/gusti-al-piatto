@@ -18,9 +18,6 @@ import { deleteMedia, saveMedia } from "@/modules/media/actions";
 import { UploadFields } from "@/modules/media/upload-fields";
 import { BatchUpload } from "@/modules/media/batch-upload";
 import { maxBytes, maxDuration } from "@/modules/media/process";
-import { syncCatalog } from "@/modules/sheets-sync/sync";
-import { canvaConfig, canvaStatus } from "@/modules/appearance/canva";
-import { checkCanvaJob, connectCanva, createCanvaJob, unlinkCanva } from "@/modules/appearance/canva-actions";
 
 const mediaOption = { id: true, mime: true, name: true, thumbnail: true } as const;
 const pickerAsset = ({ thumbnail, ...asset }: { id: string; mime: string; name: string; thumbnail: string | null }) =>
@@ -29,21 +26,21 @@ const detail = {
   comboItems: { select: { productId: true, quantity: true } },
   gallery: { orderBy: { position: "asc" as const }, select: { mediaId: true } },
 };
-const summary = { id: true, name: true, description: true, slug: true, externalId: true, categoryId: true, subcategoryId: true, published: true,
+const summary = { id: true, name: true, description: true, slug: true, categoryId: true, subcategoryId: true, published: true,
   active: true, archivedAt: true, priceCents: true, mediaId: true, media: { select: { mime: true, thumbnail: true } } } as const;
 const ordering = [{ position: "asc" }, { name: "asc" }, { id: "asc" }] as const;
 const statuses = z.enum(["", "draft", "active", "inactive", "archive"]).catch("");
 
 const privileged: Record<string, string> = {
-  sheets: "Google Sheets", canva: "Integración Canva", usuarios: "Usuarios y permisos", auditoria: "Historial y auditoría",
+  usuarios: "Usuarios y permisos", auditoria: "Historial y auditoría",
 };
 
 export default async function AdminSection({ params, searchParams }: {
   params: Promise<{ section: string }>;
-  searchParams: Promise<{ editar?: string; nuevo?: string; resultado?: string; pagina?: string; q?: string; estado?: string; categoria?: string; tipo?: string }>;
+  searchParams: Promise<{ editar?: string; nuevo?: string; pagina?: string; q?: string; estado?: string; categoria?: string; tipo?: string }>;
 }) {
   const { section } = await params;
-  const { editar, nuevo, resultado, pagina, q, estado, categoria, tipo } = await searchParams;
+  const { editar, nuevo, pagina, q, estado, categoria, tipo } = await searchParams;
   const page = readPage(pagina);
   const paging = { skip: (page - 1) * pageSize, take: pageSize + 1 };
   const editable = z.uuid().safeParse(editar).data;
@@ -80,7 +77,7 @@ export default async function AdminSection({ params, searchParams }: {
           ...(type ? { options: { path: [typeKey], equals: type } } : {}),
           ...(search ? { OR: [
             { id: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } },
-            { slug: { contains: search, mode: "insensitive" } }, { externalId: { contains: search, mode: "insensitive" } },
+            { slug: { contains: search, mode: "insensitive" } },
           ] } : {}),
         },
         select: { ...summary, options: !!typeKey || ["PRODUCT", "ANNOUNCEMENT"].includes(panel.kind) }, orderBy: [...ordering], ...(panel.kind === "CATEGORY" ? {} : paging),
@@ -200,44 +197,8 @@ export default async function AdminSection({ params, searchParams }: {
       </li>)}</ul> : <p>Todavía no hay cambios registrados.</p>}
       <Pagination path="/admin/auditoria" page={page} more={events.length > pageSize} />
     </section>;
-  } else if (section === "sheets") {
-    body = <div className="admin-integration">
-      <section className="panel"><h2>Sincronizar el catálogo</h2><p>Utiliza una pestaña llamada Gusti en la hoja compartida con la cuenta de servicio. La sincronización incluye categorías, platillos, precios y disponibilidad.</p></section>
-      <div className="integration-grid">
-        <section className="panel"><h2>CMS a Google Sheets</h2><p>Actualiza las columnas A a K con el catálogo del panel.</p>
-          <ActionForm action={syncCatalog.bind(null, "push")} label="Enviar catálogo">
-            <label className="check"><input type="checkbox" name="accept" /> Sobrescribir cambios de la pestaña</label>
-          </ActionForm>
-        </section>
-        <section className="panel"><h2>Google Sheets al CMS</h2><p>Actualiza por ID. El CMS conserva los registros de las filas omitidas.</p>
-          <ActionForm action={syncCatalog.bind(null, "pull")} label="Importar catálogo">
-            <label className="check"><input type="checkbox" name="accept" /> Sobrescribir cambios locales</label>
-          </ActionForm>
-        </section>
-      </div>
-    </div>;
   } else {
-    const configured = !!canvaConfig();
-    const account = configured ? await canvaStatus() : null;
-    const templates = account?.connected ? await db().content.findMany({ where: { kind: "TEMPLATE", published: true }, select: { id: true, name: true } }) : [];
-    body = <div className="admin-integration">
-      <section className="panel"><h2>Canva Connect</h2>
-        <p>Envía una exportación PDF a Canva para continuar su edición, según los permisos de tu cuenta.</p>
-        {resultado === "error" && <p className="form-error" role="alert">No se pudo autorizar Canva. Revisa la configuración y vuelve a intentarlo.</p>}
-        {resultado === "conectado" && <p className="form-success" role="status">Cuenta conectada.</p>}
-        {!configured ? <p>Configura las credenciales de Canva y la URL de retorno en el servidor.</p>
-          : account?.connected ? <ActionForm action={unlinkCanva} label="Desconectar Canva" confirm="¿Desconectar la cuenta de Canva?" />
-            : <form action={connectCanva}><button className="button primary">Conectar Canva</button></form>}
-      </section>
-      {account?.connected && <section className="panel"><h2>Importar un diseño</h2>
-        {templates.length ? <ActionForm action={createCanvaJob} label="Enviar PDF a Canva">
-          <label>Plantilla publicada<select name="template" required><option value="">Selecciona una plantilla</option>
-            {templates.map(template => <option key={template.id} value={template.id}>{template.name}</option>)}
-          </select></label>
-        </ActionForm> : <p>Publica una plantilla para exportar el menú.</p>}
-        {account.pending && <ActionForm action={checkCanvaJob} label="Consultar importación" />}
-      </section>}
-    </div>;
+    notFound();
   }
 
   return <AdminShell section={section} title={title} user={user}>{body}</AdminShell>;

@@ -18,7 +18,7 @@ import { PromotionFields } from "@/modules/promotions/fields";
 import { promotionTitle } from "@/modules/promotions/presentation";
 
 type Entry = Content & { comboItems: { productId: string; quantity: number }[]; gallery: { mediaId: string }[] };
-type EntrySummary = Pick<Content, "id" | "name" | "description" | "slug" | "externalId" | "categoryId" | "subcategoryId" | "published" | "active" | "archivedAt" | "mediaId" | "priceCents"> & {
+type EntrySummary = Pick<Content, "id" | "name" | "description" | "slug" | "categoryId" | "subcategoryId" | "published" | "active" | "archivedAt" | "mediaId" | "priceCents"> & {
   media: { mime: string; thumbnail: string | null } | null;
   options?: Content["options"];
 };
@@ -124,10 +124,6 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
           </div>}
           </>}
         </ActionForm>}
-        {panel.kind === "TEMPLATE" && record?.published && <div className="export-links">
-          <a className="button" href={`/api/admin/export?id=${record.id}&format=pdf`}>Descargar PDF</a>
-          <a className="button" href={`/api/admin/export?id=${record.id}&format=png`}>Descargar PNG</a>
-        </div>}
         {record && !record.archivedAt && !panel.singleton && !specialized && <div className="delete-block">
           <ActionForm action={removeContent.bind(null, section, record.id)} label="Archivar" confirm="¿Archivar este registro?" />
         </div>}

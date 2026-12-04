@@ -17,7 +17,7 @@ export async function saveMedia(id: string | null, _: FormStatus, form: FormData
   const user = await requireUser();
   const file = form.get("file");
   const poster = form.get("poster");
-  const folder = z.enum(["dishes", "categories", "bundles", "promotions", "restaurant", "logos", "banners", "exports"]).safeParse(form.get("folder") ?? "restaurant");
+  const folder = z.enum(["dishes", "categories", "bundles", "promotions", "restaurant", "logos", "banners"]).safeParse(form.get("folder") ?? "restaurant");
   if (!(file instanceof File) || !file.size || file.size > maxBytes() || !folder.success || (id && !z.uuid().safeParse(id).success)) {
     return { error: "Selecciona un archivo válido dentro del límite de tamaño." };
   }
@@ -75,7 +75,7 @@ export async function deleteMedia(id: string): Promise<FormStatus> {
         return current.success && mediaUsed(current.data).includes(id);
       })) throw new Error("Archivo usado por el constructor visual.");
       await tx.$queryRaw`SELECT id FROM "media_assets" WHERE id = ${id}::uuid FOR UPDATE`;
-      const logo = await tx.content.findFirst({ where: { kind: { in: ["DESIGN", "TEMPLATE"] }, options: { path: ["logoId"], equals: id } } });
+      const logo = await tx.content.findFirst({ where: { kind: "DESIGN", options: { path: ["logoId"], equals: id } } });
       if (logo) throw new Error("Logotipo en uso.");
       const delivery = await tx.content.findFirst({ where: { kind: "CONTACT", options: { path: ["deliveryImageId"], equals: id } } });
       if (delivery) throw new Error("Imagen de entrega en uso.");

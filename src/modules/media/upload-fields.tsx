@@ -6,7 +6,7 @@ export const isVideoUpload = (file: File) => videoAccept.split(",").includes(fil
 export function UploadFolder() {
   return <label>Clasificación<select name="folder">
     {[["dishes", "Platillos"], ["categories", "Categorías"], ["bundles", "Paquetes"], ["promotions", "Promociones"],
-      ["restaurant", "Restaurante"], ["logos", "Logotipos"], ["banners", "Banners"], ["exports", "Exportaciones"]]
+      ["restaurant", "Restaurante"], ["logos", "Logotipos"], ["banners", "Banners"]]
       .map(([id, name]) => <option value={id} key={id}>{name}</option>)}
   </select></label>;
 }

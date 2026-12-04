@@ -34,8 +34,6 @@ Usa `git remote -v` antes de agregar el remoto y omite `git remote add` si ya es
 | `GUSTI_EXTERNAL_VOLUMES` | Reutilizar volúmenes creados antes o administrados fuera de este proyecto | `false` para instalación nueva. Usa `true` junto con los dos nombres físicos al adoptar datos existentes. |
 | `POSTGRES_VOLUME_NAME`, `MENU_MEDIA_VOLUME_NAME` | Nombres físicos opcionales de Docker | Vacíos para que Compose derive los nombres del proyecto. Para volúmenes externos usa los nombres que devuelve `docker inspect`. |
 | `MEDIA_MAX_MB`, `MEDIA_VIDEO_MAX_SECONDS` | Límites de carga | `15` MB y `30` s por defecto. Mantén estos límites al medir un VPS pequeño. |
-| `GOOGLE_SHEETS_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_KEY` | Integración opcional con Sheets | Deja las tres vacías hasta configurar la cuenta de servicio. |
-| `CANVA_CLIENT_ID`, `CANVA_CLIENT_SECRET`, `CANVA_REDIRECT_URI`, `INTEGRATION_ENCRYPTION_KEY` | Integración opcional con Canva | Configura la URL exacta `https://menu.ejemplo.mx/api/admin/canva/callback` y genera la clave con `openssl rand -hex 32`. Conserva esa clave para restaurar credenciales cifradas. |
 | `APP_PORT`, `POSTGRES_PORT` | Puertos del override local | `3000` y `5432`, publicados solo en loopback. |
 | `DATABASE_URL` | Conexión para comandos Node ejecutados fuera de Docker | En Compose se construye con los valores de PostgreSQL y el host interno `db`. En desarrollo local actualiza la URL si cambias los puertos o credenciales. |
 
@@ -97,7 +95,7 @@ La configuración inicia con límites de 1 vCPU y 1 GiB para Next.js y 0.75 vCPU
 node scripts/load-menu.mjs https://menu.ejemplo.mx 30 4
 ```
 
-3. Registra CPU y memoria en reposo y bajo carga. Repite durante una carga de video, una exportación PNG y una actualización. Revisa el consumo del constructor y los reinicios por memoria. En caso de presión de memoria al compilar, usa un servidor de compilación separado o un registro de imágenes.
+3. Registra CPU y memoria en reposo y bajo carga. Repite durante una carga de video, una actualización. Revisa el consumo del constructor y los reinicios por memoria. En caso de presión de memoria al compilar, usa un servidor de compilación separado o un registro de imágenes.
 4. Verifica que el reinicio de los contenedores conserva el archivo de prueba y que el último snapshot remoto restaura correctamente. El resultado local de desarrollo sirve como referencia inicial. La certificación del tamaño del VPS depende de estas mediciones en Linux junto con Coolify.
 
 ### Resultado de la prueba local

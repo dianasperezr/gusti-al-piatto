@@ -5,9 +5,7 @@
 - El menú público excluye borradores y promociones fuera de su vigencia. Los paquetes no se pueden solicitar cuando alguno de sus platillos deja de estar disponible. Los turnos pueden pasar de medianoche.
 - El carrito conserva identificadores y cantidades en el navegador. La API recalcula el total y construye el enlace de WhatsApp con los precios vigentes.
 - Multimedia almacena los archivos en disco persistente y sus metadatos en PostgreSQL. Las imágenes se normalizan a WebP. Los videos admiten rangos HTTP.
-- El PDF y el PNG comparten una cuadrícula de dos columnas, con fotos del catálogo, encabezado por página y logotipo por plantilla. El titular, los colores y la posición del logotipo se guardan con el formato en las opciones de la plantilla.
-- Sheets sincroniza categorías y platillos por ID en ambas direcciones mediante acciones del administrador. Se comparan las huellas de ambos lados antes de sobrescribir el destino. Google Sheets carece de una operación de comparación y escritura atómica para este flujo.
-- Canva Connect usa OAuth con PKCE para importar una exportación PDF. El servidor cifra los tokens guardados en PostgreSQL.
+- Se retiraron las exportaciones PDF/PNG, sus plantillas y Canva del CMS, incluidas rutas, acciones, dependencias y configuración. Las URL antiguas dejan de estar disponibles. Se conserva el esquema histórico de Prisma y sus registros sin acceso funcional; no se ejecuta una migración destructiva. Las credenciales antiguas de Canva no se leen ni se utilizan.
 - La imagen final distribuye la salida standalone, sus recursos estáticos y un paquete independiente con el CLI de Prisma y las herramientas de arranque. `app` aplica el historial de Prisma antes de ejecutar Next.js y usa un pool de cinco conexiones. `/api/health` devuelve HTTP 503 cuando falla la conexión a PostgreSQL.
 
 ## Gestión del catálogo
@@ -35,7 +33,7 @@
 ## Esquema PostgreSQL normalizado
 
 - Las tablas nuevas usan UUID nativo, nombres SQL en snake_case y relaciones Prisma. Los importes se expresan en centavos enteros y las tasas en `DECIMAL(24,12)`. En `currency_settings`, la tasa expresa unidades de la moneda indicada por cada unidad de la moneda base. Los horarios guardan horas locales y las fechas de excepción usan el calendario de la zona del restaurante.
-- Esta migración conserva las tablas de contenido y estado que sirven al panel y al menú. El catálogo, el diseño, la disponibilidad y las integraciones se trasladarán por dominio junto con sus lecturas y escrituras. Las tablas normalizadas de esos dominios quedan listas para datos de prueba.
+- Esta migración conserva las tablas de contenido y estado que sirven al panel y al menú. El catálogo, el diseño y la disponibilidad se trasladarán por dominio junto con sus lecturas y escrituras. Las tablas normalizadas de esos dominios quedan listas para datos de prueba.
 - La tabla `users` incorpora los campos básicos de Better Auth, junto con los modelos de sesión, cuenta y verificación. El panel sigue usando sus sesiones y hashes administrativos actuales hasta implementar el cambio de autenticación. [Esquema oficial de Better Auth](https://better-auth.com/docs/concepts/database#core-schema).
 - Las solicitudes usan partidas con nombre, importes y configuración congelados. El identificador de la partida es histórico y admite platillos o paquetes que se hayan eliminado; su clave foránea pertenece a la solicitud. La migración conserva la cotización original y materializa las partidas existentes. La tasa de una solicitud conserva la dirección anotada en la cotización. El nombre del cliente es obligatorio para preparar y confirmar la solicitud, forma parte del mensaje de WhatsApp y se omite en el historial.
 - La migración SQL añade restricciones de dominio e índices únicos parciales para las imágenes principales. Prisma administra el resto de las claves e índices.
@@ -86,7 +84,7 @@
 
 - El servidor almacena durante 60 segundos los datos públicos del catálogo en la caché de Next.js. Las mutaciones invalidan la etiqueta del menú. Los horarios se evalúan al renderizar y la vista previa y el checkout consultan datos vigentes. Los clientes con reglas temporales consultan cambios mientras el menú está visible.
 - El panel consulta 24 elementos por página y un elemento adicional para detectar la siguiente página. La edición consulta el registro elegido y sus archivos asociados. El selector multimedia exige una sesión y pagina sus búsquedas.
-- Los límites de pedidos, exportaciones y sincronización están acotados en memoria por proceso. Los intentos de acceso conservan además una ventana persistente por correo y global. Los límites del proxy permiten aplicar una cuota compartida cuando haya varias réplicas.
+- Los límites de pedidos están acotados en memoria por proceso. Los intentos de acceso conservan además una ventana persistente por correo y global. Los límites del proxy permiten aplicar una cuota compartida cuando haya varias réplicas.
 - El respaldo captura PostgreSQL y multimedia mientras se detienen las escrituras de la aplicación. La transferencia externa se realiza después de volver a iniciar el servicio. Restic cifra el repositorio y el procedimiento restaura en volúmenes nuevos.
 
 ### Medición local inicial
@@ -110,7 +108,7 @@ La prueba mide la respuesta HTTP del servidor. Quedan por medir LCP, INP y CLS e
 
 ## Estados del catálogo y retirada de destacados
 
-- Se conservan los campos internos `published`, `active` y `archivedAt` para no romper las consultas, la sincronización ni las reglas de promociones existentes. El panel presenta tres estados excluyentes: Activo (`true/true`), Borrador (`false/true`) y Desactivado (`false/false`). Al leer un registro antiguo, `active: false` prevalece sobre `published`. La migración no activa ni despublica registros.
+- Se conservan los campos internos `published`, `active` y `archivedAt` para no romper las consultas ni las reglas de promociones existentes. El panel presenta tres estados excluyentes: Activo (`true/true`), Borrador (`false/true`) y Desactivado (`false/false`). Al leer un registro antiguo, `active: false` prevalece sobre `published`. La migración no activa ni despublica registros.
 - Guardar, activar, pasar a borrador y desactivar comparten el mismo mapeo. Las acciones en lote solo actualizan esos dos campos, con autenticación, auditoría e invalidación de caché. Activar también valida los componentes de paquetes y el archivo de avisos. Duplicar siempre genera un borrador aunque el original esté desactivado.
 - El selector sustituye las casillas independientes de publicación, actividad y destacado. Se retira el botón adicional de guardar borrador; se elige Borrador y se guarda normalmente. Las casillas de selección, disponibilidad del carrito y programación permanecen porque cumplen funciones distintas. El archivo anterior sigue accesible y se restaura como borrador; ya no se ofrece archivar en estos formularios ni en sus acciones en lote.
 - La migración transaccional elimina `Content.featured`, `dishes.is_featured`, `bundles.is_featured` y `PROMOTION.options.banner`. Sustituye solo los valores `featured` de `HOURS.options.inside/outside` por `normal`. Conserva todos los demás campos y relaciones, incluidos horarios de bloqueo y promociones de visibilidad. Desactivar o pasar a borrador una promoción de visibilidad sigue ocultando sus destinos, como antes.
@@ -123,3 +121,8 @@ La prueba mide la respuesta HTTP del servidor. Quedan por medir LCP, INP y CLS e
 - Los selectores de alcance de horarios y promociones agrupan categorías, platillos, paquetes y promociones por tipo, con búsqueda y una vista de seleccionados. Los identificadores elegidos se conservan al cambiar de grupo o alcance. El formulario de horarios omite la descripción; el servidor conserva el texto existente cuando ese campo no se envía.
 - Las notas del pedido se muestran mediante acciones compactas por platillo y para la nota adicional. Abrir el campo no modifica el pedido; escribir o quitar una nota reutiliza la persistencia y la invalidación del resumen existentes. WhatsApp solo incluye notas no vacías.
 - Las vistas previas de la cola multimedia solo leen imágenes de formato y tamaño admitidos. Los videos y los archivos rechazados no se convierten a datos en memoria para dibujar la cola.
+
+## Retirada del intercambio de catálogo
+
+- El catálogo se administra únicamente desde el panel. Se retiraron Google Sheets y la importación/exportación Excel, CSV, XLS, ODS y TSV, junto con sus rutas, acciones, dependencias, pruebas exclusivas y configuración. No se restaura ninguna integración anterior.
+- Los formularios ya no muestran UUID ni identificadores externos, y el servidor deja de aceptar o buscar `externalId`. Los UUID y slug internos siguen sosteniendo las relaciones y las URL del catálogo. Las columnas históricas de identificador externo y los registros antiguos de integración permanecen sin acceso funcional; no se ejecuta una migración destructiva ni se modifican platillos, categorías, variantes o imágenes existentes.
