@@ -111,6 +111,7 @@ export const panels: Record<string, Panel> = {
     ...dateFields,
   ] },
   promociones: { title: "Promociones", kind: "PROMOTION", media: true, fields: [
+    { name: "bannerEyebrow", label: "Texto superior del banner", type: "text", initial: "", optional: true },
     { name: "method", label: "Tipo de promoción", type: "select", initial: "percent", choices: [["percent", "Porcentaje de descuento"], ["multibuy", "2×1 / 3×2"], ["availability", "Disponibilidad por días"], ["notice", "Aviso informativo"], ["fixed", "Descuento fijo"], ["price", "Precio promocional"]] },
     { name: "amount", label: "Importe en centavos o porcentaje entero", type: "number", initial: "0" },
     { name: "minimum", label: "Unidades de cada grupo promocional", type: "number", initial: "1" },

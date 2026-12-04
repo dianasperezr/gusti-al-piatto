@@ -11,6 +11,19 @@ import "./fields.css";
 
 type Entry = { name: string; description: string; mediaId: string | null; gallery: { mediaId: string }[]; published: boolean; active: boolean; options: unknown };
 
+function BannerTextField({ name, label, initial, automatic, maxLength }: { name: string; label: string; initial?: string; automatic: string; maxLength: number }) {
+  const [custom, setCustom] = useState(initial !== undefined);
+  const [text, setText] = useState(initial ?? automatic);
+  return <div className="action-form">
+    <label>{label}<select name={name + "Mode"} value={custom ? "custom" : "auto"} onChange={event => {
+      setCustom(event.target.value === "custom");
+      if (event.target.value === "custom" && !custom && initial === undefined) setText(automatic);
+    }}><option value="auto">Texto automático</option><option value="custom">Personalizar u ocultar</option></select></label>
+    {custom ? <label>Texto personalizado (vacío para ocultar)<textarea name={name} value={text} onChange={event => setText(event.target.value)} maxLength={maxLength} rows={2} /></label>
+      : <p className="muted">{automatic || "Sin texto automático para este tipo de promoción."}</p>}
+  </div>;
+}
+
 export function PromotionFields({ record, media, targets, timezone }: { record?: Entry | null; media: MediaOption[]; targets: CatalogTarget[]; timezone: string }) {
   const options = promotion.parse(record?.options ?? { method: "percent", amount: 10 });
   const [type, setType] = useState<string>(options.method === "multibuy" ? `${options.minimum}x${options.amount}` : options.method);
@@ -63,6 +76,10 @@ export function PromotionFields({ record, media, targets, timezone }: { record?:
     <ProgrammingFields initial={options} timezone={timezone} />
     <label>Descripción para el cliente (opcional)<textarea {...form.register("description")} rows={3} maxLength={2000} /></label>
     <label>Condiciones adicionales (opcional)<textarea {...form.register("restrictions")} rows={2} maxLength={600} placeholder="Ej. Válido para consumir en restaurante" /></label>
+    <fieldset><legend>Textos del banner público</legend>
+      <p className="muted">El banner usa el nombre y la descripción de esta promoción. El beneficio se genera con «¿Qué vas a ofrecer?» y «Aplica en» con el alcance seleccionado. Solo el texto superior se personaliza aquí; déjalo vacío para ocultarlo.</p>
+      <BannerTextField name="bannerEyebrow" label="Texto superior" initial={options.bannerEyebrow} automatic="Para disfrutar más" maxLength={140} />
+    </fieldset>
     <MediaPicker label="Fotos y videos (opcional)" name="mediaSequence" multiple ordered cover initial={media}
       selected={[...new Set([record?.mediaId, ...record?.gallery.map(item => item.mediaId) ?? []].filter((id): id is string => !!id))]} />
   </>;

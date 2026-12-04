@@ -13,6 +13,7 @@ export const promotion = z.object({
   hideOutside: z.boolean().default(false),
   stacking: z.boolean().default(false),
   restrictions: z.string().trim().max(600).default(""),
+  bannerEyebrow: z.string().trim().max(140).optional(),
 }).refine(value => value.method !== "percent" || value.amount > 0 && value.amount <= 100,
 "El porcentaje debe estar entre 1 y 100.")
   .refine(value => value.method !== "multibuy" || value.minimum === 2 && value.amount === 1 || value.minimum === 3 && value.amount === 2,

@@ -88,6 +88,8 @@ La migración `20261202010000_scheduled_announcements` agrega el tipo de conteni
 
 ## Promociones y platillos por días
 
+En **Promociones**, el banner usa directamente el nombre y la descripción del registro. El beneficio se genera desde **¿Qué vas a ofrecer?** y el alcance desde **¿Dónde aplica?**. No se agrega otra explicación automática debajo. En **Textos del banner público** solo se personaliza el texto superior («Para disfrutar más»), que puedes dejar vacío para ocultarlo. La descripción y las condiciones adicionales también son opcionales. Guarda la promoción para aplicar los cambios; los descuentos, horarios y condiciones del detalle del platillo conservan sus reglas.
+
 En **Promociones**, el formulario ofrece **Porcentaje de descuento**, **2×1**, **3×2**, **Disponibilidad de platillos por días** y avisos informativos. Elige **Activo** para habilitarla, **Borrador** para dejarla pendiente o **Desactivado** para suspenderla. Las promociones existentes de importe fijo o precio por grupo mantienen su configuración.
 
 Elige categorías, subcategorías o platillos en **Incluir**. Una categoría incluye a sus subcategorías; **Excluir** tiene precedencia, por ejemplo para ofrecer 3×2 en Pizzas excepto Clásicas. La búsqueda filtra la selección al escribir. La programación comparte el control de fechas, días y horas de los avisos, con la zona horaria del restaurante; desmarcar **Activar programación** retira todas las restricciones temporales.

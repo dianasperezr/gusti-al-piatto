@@ -7,7 +7,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ItemMedia, ProductGallery, ProductThumbnail } from "./item-media";
 import { ProductRail } from "./product-rail";
 import { ItemPromotions } from "@/modules/promotions/item-promotions";
-import { promotionConditions, promotionTitle } from "@/modules/promotions/presentation";
+import { promotionTitle } from "@/modules/promotions/presentation";
 import type { Selections } from "../products/options";
 import { cartIdentity, parseCart, type Cart } from "../orders/cart";
 import type { QuoteReply } from "../orders/checkout";
@@ -353,18 +353,21 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
     const horizontal = visible.length > 1;
     return <div className={"menu-grid promotion-cards promotion-style-" + bannerStyle + (horizontal ? " promotion-row" : "")}
       role={horizontal ? "region" : undefined} aria-label={horizontal ? "Promociones vigentes" : undefined} tabIndex={horizontal ? 0 : undefined}>
-      {visible.map(promotion => <article className="promotion-card" key={promotion.id}>
+      {visible.map(promotion => {
+      const eyebrow = promotion.bannerEyebrow ?? "Para disfrutar más";
+      const title = promotion.name;
+      const benefit = ["fixed", "price"].includes(promotion.method)
+        ? (promotion.method === "fixed" ? "Descuento de " : "Precio promocional ") + price(convertCents(promotion.amount, menu.base, currency, menu.rate, menu.money))
+        : ["percent", "multibuy", "availability"].includes(promotion.method) ? promotionTitle(promotion) : "";
+      return <article className="promotion-card" key={promotion.id}>
       {promotion.media && <div className={"promotion-art" + (promotion.media.video ? " promotion-video" : "")}>
         {promotion.media.video ? <ItemMedia media={promotion.media} name={promotion.name} full /> : <Image src={promotion.media.src} alt={promotion.name} width={1200} height={800} sizes="(max-width: 600px) 100vw, 600px" unoptimized />}
       </div>}
-      <div className="promotion-copy"><span className="promotion-kicker">Para disfrutar más</span><h3>{promotion.name}</h3>{promotion.description && <p>{promotion.description}</p>}
-        {["percent", "multibuy", "availability"].includes(promotion.method) && <strong>{promotionTitle(promotion)}</strong>}
-        {(promotion.method === "fixed" || promotion.method === "price") && <strong>{promotion.method === "fixed" ? "Descuento de " : "Precio promocional "}
-          {price(convertCents(promotion.amount, menu.base, currency, menu.rate, menu.money))}</strong>}
+      <div className="promotion-copy">{eyebrow && <span className="promotion-kicker">{eyebrow}</span>}{title && <h3>{title}</h3>}{promotion.description && <p>{promotion.description}</p>}
+        {benefit && <strong>{benefit}</strong>}
         {promotion.scopeLabel && <p>{promotion.scopeLabel}</p>}
-        {promotionConditions(promotion) && <small>{promotionConditions(promotion)}</small>}
         {promotion.restrictions && <small>{promotion.restrictions}</small>}</div>
-    </article>)}</div>;
+    </article>; })}</div>;
   }
 
   const customTypes = new Set(menu.sections.map(section => section.type));

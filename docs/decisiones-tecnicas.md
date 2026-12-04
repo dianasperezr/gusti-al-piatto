@@ -66,6 +66,8 @@
 
 ## Rendimiento y operación
 
+- El banner de promociones reutiliza nombre, descripción y beneficio calculado; no repite la explicación automática del detalle. Solo `bannerEyebrow` permite personalizar el texto superior: ausencia usa el texto original y cadena vacía lo oculta. Se retiran del contrato los campos redundantes `bannerTitle`, `bannerBenefit` y `bannerConditions`; sus valores anteriores no se muestran ni se conservan al guardar. El alcance sigue calculado y las reglas del pedido y el detalle permanecen intactas. No requiere migración SQL.
+
 - Las secciones de promociones guardan `promotionStyle` (card, split o poster), con tarjeta como valor compatible para diseños anteriores. Sus imágenes usan altura automática y ancho completo, sin marcos que recorten el contenido; los videos conservan un marco con ajuste completo. La presentación se aplica tanto en la vista previa como en el menú publicado, sin cambiar precios ni reglas promocionales.
 
 - El catálogo sin diseño publicado y las secciones nuevas de catálogo comparten una presentación inicial de carrusel horizontal manual. Los diseños ya guardados mantienen su elección explícita. `VisualSection` guarda `layout: carousel`, `autoplay` y `autoplaySeconds` con valores predeterminados compatibles, sin migración SQL. La fila usa desplazamiento nativo sin salto de línea, ancho limitado al contenedor y ajuste por tarjeta; se mantienen las categorías, filtros y controles del carrito. El ratón usa un umbral de arrastre para evitar abrir el detalle o agregar al carrito al deslizar.

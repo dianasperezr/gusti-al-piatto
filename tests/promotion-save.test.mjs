@@ -62,6 +62,24 @@ test("el servidor exige sesión, selección y referencias válidas antes de guar
   }
 });
 
+test("guarda textos del banner, distingue vacío de automático y mantiene el descuento", async () => {
+  const state = setup();
+  const result = await saveContent("promociones", null, {}, fields({ bannerEyebrowMode: "custom", bannerEyebrow: "",
+    bannerTitleMode: "custom", bannerTitle: "Miércoles juntos", bannerBenefitMode: "custom", bannerBenefit: "Comparte más",
+    bannerConditionsMode: "custom", bannerConditions: "Elige tu pasta favorita" }));
+  assert.ok(result.success, result.error);
+  const saved = state.writes[0].options;
+  assert.equal(saved.bannerEyebrow, "");
+  assert.equal(saved.bannerConditions, undefined);
+  assert.equal(saved.bannerTitle, undefined);
+  assert.equal(saved.bannerBenefit, undefined);
+  assert.equal(saved.minimum, 3);
+  assert.equal(saved.amount, 2);
+  const auto = setup();
+  assert.ok((await saveContent("promociones", null, {}, fields({ bannerConditionsMode: "auto", bannerConditions: "Anterior" }))).success);
+  assert.equal(auto.writes[0].options.bannerConditions, undefined);
+});
+
 test("desactivar el registro conserva su regla de visibilidad y retirar programación limpia los días", async () => {
   const state = setup();
   const form = fields({ method: "availability", minimum: "1", amount: "0", hideOutside: "on", starts: "", ends: "", opens: "", closes: "" });

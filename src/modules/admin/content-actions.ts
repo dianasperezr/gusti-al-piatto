@@ -47,6 +47,8 @@ export async function saveContent(section: string, suppliedId: string | null, _:
     if (panel.kind === "CONTACT") Object.assign(values, normalizeNumber(String(values.whatsapp ?? ""), String(values.countryCode ?? "")));
     const options = parseOptions(panel.kind, Object.fromEntries(panel.fields.filter(field => field.name !== "price").map(field => {
       const value = values[field.name] ?? field.initial;
+      if (panel.kind === "PROMOTION" && field.name === "bannerEyebrow"
+        && values[field.name + "Mode"] !== "custom") return [field.name, undefined];
       if (field.type === "checkbox") return [field.name, value === "on"];
       if (field.type === "days") {
         const days = form.getAll(field.name).map(Number);

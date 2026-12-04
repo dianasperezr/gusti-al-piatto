@@ -20,6 +20,21 @@ const menu = { visual: null, name: "Prueba", headline: "", cover: null, logo: ""
   categories: [], items: [product, { ...product, id: "58c4e858-06d8-4674-9979-69b4eca168bb", name: "Agua", groups: [] }], promotions: [], hours: [], sections: [] };
 const renderMenu = value => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: {} }, createElement(MenuView, { menu: value })));
 
+test("el banner usa nombre, descripción y beneficio sin duplicar explicaciones", () => {
+  const promo = { id: "promo", name: "Promoción interna", method: "multibuy", minimum: 2, amount: 1, media: null,
+    description: "Descripción de la promoción", restrictions: "", scopeLabel: "Aplica en: Pastas clásicas", bannerTitle: "Noche de pasta",
+    bannerEyebrow: "", bannerBenefit: "", bannerConditions: "Ven a compartir" };
+  const html = renderMenu({ ...menu, promotions: [promo] });
+  assert.match(html, /Promoción interna/);
+  assert.match(html, /Descripción de la promoción/);
+  assert.match(html, /Lleva 2 y paga 1/);
+  assert.match(html, /Aplica en: Pastas clásicas/);
+  assert.doesNotMatch(html, /Para disfrutar más|Por cada 2 unidades|Noche de pasta|Ven a compartir/);
+  const empty = renderMenu({ ...menu, promotions: [{ ...promo, description: "", bannerTitle: "", bannerConditions: "" }] });
+  assert.doesNotMatch(empty, /Noche de pasta|Ven a compartir|Por cada 2 unidades/);
+  assert.doesNotMatch(empty, /Descripción de la promoción/);
+});
+
 test("la cabecera respeta logo, nombre, enlaces seleccionados y secciones ocultas o eliminadas", () => {
   const info = { ...emptySection("58c4e858-06d8-4674-9979-69b4eca168ba", "info"), assets: [] };
   const hidden = { ...info, id: "58c4e858-06d8-4674-9979-69b4eca168bb", hidden: true };
