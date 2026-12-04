@@ -1,4 +1,26 @@
 .menu-surround { min-height: 100dvh; }
+.mobile-category-navigation { display: none; }
+.restaurant.menu-theme .topbar .restaurant-brand { min-width: 0; max-width: 42%; }
+.restaurant.menu-theme .restaurant-brand .header-logo {
+  height: calc(var(--menu-header-height) - 8px);
+  width: auto;
+  max-width: min(300px, 100%);
+  object-fit: contain;
+  flex-shrink: 1;
+}
+.restaurant.menu-theme .header-restaurant-name { overflow-wrap: anywhere; }
+.restaurant.menu-theme .topbar .top-actions { min-width: 0; flex: 1; justify-content: flex-end; }
+.restaurant.menu-theme .header-links { min-width: 0; overflow-x: auto; padding-block: .5rem; }
+.restaurant.menu-theme .header-links a { flex: none; white-space: nowrap; }
+.restaurant.menu-theme .top-actions > :is(.currency-select, .cart-trigger) { flex: none; }
+@media (max-width: 800px) {
+  .mobile-category-navigation { display: block; min-width: 0; }
+  .restaurant.menu-theme .topbar .restaurant-brand { flex: 1; max-width: none; }
+  .restaurant.menu-theme .topbar .top-actions { flex: none; }
+  .restaurant.menu-theme .header-restaurant-name { display: none; }
+  .restaurant.menu-theme .restaurant-brand .header-logo { max-width: min(180px, 100%); }
+  .restaurant.menu-theme .restaurant-header .visual-nav-integrated { display: none; }
+}
 .menu-surround > .restaurant.menu-theme {
   width: min(100%, 1360px);
   min-height: 100dvh;

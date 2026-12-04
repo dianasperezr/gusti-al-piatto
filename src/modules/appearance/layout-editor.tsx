@@ -219,6 +219,24 @@ export function LayoutEditor({ initial, assets, categories, published }: {
         <details className="panel visual-global"><summary>Configuración general</summary>
           <div className="action-form">
             <label>Nombre del restaurante<input required maxLength={140} value={style.name} onChange={event => updateStyle("name", event.target.value)} /></label>
+            <label className="check"><input type="checkbox" checked={style.showRestaurantName ?? Boolean(style.logoId)} onChange={event => updateStyle("showRestaurantName", event.target.checked)} />Mostrar el nombre junto al logotipo</label>
+            <fieldset><legend>Enlaces de la cabecera en escritorio</legend>
+              <p className="muted">Elige las secciones y el texto de sus enlaces. Se muestran en el orden de las secciones. En móvil estos enlaces permanecen ocultos.</p>
+              <label className="check"><input type="checkbox" checked={style.headerLinks !== undefined} onChange={event => updateStyle("headerLinks", event.target.checked
+                ? layout.sections.filter(item => !item.hidden && ["catalog", "contact"].includes(item.type)).filter((item, index, items) => items.findIndex(other => other.type === item.type) === index)
+                  .map(item => ({ sectionId: item.id, label: item.type === "catalog" ? "Nuestro menú" : "Visítanos" })) : undefined)} />Personalizar enlaces</label>
+              {style.headerLinks !== undefined && layout.sections.filter(item => !item.hidden).map(item => {
+                const link = style.headerLinks?.find(link => link.sectionId === item.id);
+                const label = sectionTitle(item, style.name) || sectionNames[item.type];
+                return <div className="section-contact-link" key={item.id}>
+                  <label className="check"><input type="checkbox" checked={Boolean(link)} onChange={event => updateStyle("headerLinks", event.target.checked
+                    ? [...style.headerLinks ?? [], { sectionId: item.id, label }]
+                    : style.headerLinks?.filter(link => link.sectionId !== item.id))} />{label}</label>
+                  {link && <label>Texto del enlace<input maxLength={140} value={link.label} onChange={event => updateStyle("headerLinks", style.headerLinks?.map(link => link.sectionId === item.id ? { ...link, label: event.target.value } : link))} /></label>}
+                </div>;
+              })}
+              <small>Las secciones ocultas o eliminadas no aparecen en la cabecera. Desmarca todos los enlaces para dejarla sin navegación.</small>
+            </fieldset>
             <label>Descripción<textarea maxLength={2000} rows={3} value={style.description} onChange={event => updateStyle("description", event.target.value)} /></label>
             <div className="field-grid">{(["logoId", "coverId"] as const).filter(key => key === "logoId" || useCover).map(key => <MediaPicker key={key} label={key === "logoId" ? "Logotipo" : "Portada predeterminada"}
               images={key === "logoId"} initial={knownAssets.filter(asset => asset.id === style[key])}

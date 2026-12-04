@@ -91,6 +91,9 @@ export const visualSettings = z.object({
   icon: z.enum(["utensils", "leaf", "none"]),
   headerStyle: z.enum(["minimal", "photo", "banner", "compact", "integrated"]),
   fixedHeader: z.boolean(),
+  showRestaurantName: z.boolean().optional(),
+  headerLinks: z.array(z.object({ sectionId: z.uuid(), label: text.min(1) })).max(33)
+    .refine(links => new Set(links.map(link => link.sectionId)).size === links.length, "No repitas secciones en la cabecera.").optional(),
   navigation: z.enum(["horizontal", "side", "tabs", "none"]),
   fixedNavigation: z.boolean(), compactMobile: z.boolean(),
   categoryNavigation: z.boolean(),

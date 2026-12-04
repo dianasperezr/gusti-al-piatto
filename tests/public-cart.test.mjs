@@ -20,6 +20,20 @@ const menu = { visual: null, name: "Prueba", headline: "", cover: null, logo: ""
   categories: [], items: [product, { ...product, id: "58c4e858-06d8-4674-9979-69b4eca168bb", name: "Agua", groups: [] }], promotions: [], hours: [], sections: [] };
 const renderMenu = value => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: {} }, createElement(MenuView, { menu: value })));
 
+test("la cabecera respeta logo, nombre, enlaces seleccionados y secciones ocultas o eliminadas", () => {
+  const info = { ...emptySection("58c4e858-06d8-4674-9979-69b4eca168ba", "info"), assets: [] };
+  const hidden = { ...info, id: "58c4e858-06d8-4674-9979-69b4eca168bb", hidden: true };
+  const style = { headerStyle: "photo", navigation: "none", showRestaurantName: false, headerLinks: [
+    { sectionId: hidden.id, label: "Oculto" }, { sectionId: info.id, label: "Nuestra cocina" }, { sectionId: "eliminada", label: "Eliminada" }] };
+  const value = { ...menu, logo: "/media/logo", visual: { style, sections: [info, hidden] } };
+  const header = renderMenu(value).match(/<header[^>]*>[\s\S]*?<\/header>/)[0];
+  assert.match(header, /class="header-logo"/);
+  assert.match(header, /Nuestra cocina/);
+  assert.doesNotMatch(header, /Oculto|Eliminada|header-restaurant-name/);
+  assert.match(renderMenu({ ...value, visual: { ...value.visual, style: { ...style, showRestaurantName: true } } }), /class="header-restaurant-name">Prueba/);
+  assert.doesNotMatch(renderMenu({ ...value, visual: { ...value.visual, style: { ...style, headerLinks: [] } } }), /aria-label="Navegación principal"/);
+});
+
 test("el menú permite elegir variantes y agregar a mi pedido con WhatsApp desactivado o sin configurar", () => {
   const html = renderMenu(menu);
   assert.match(html, /aria-label="Elegir variantes de Pizza de prueba"/);

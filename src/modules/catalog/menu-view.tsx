@@ -378,6 +378,13 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
   const selectedTab = !search && categoryButtons && activeCategories.some(category => category.id === tabCategory) ? tabCategory : "";
   const menuAnchor = visualCatalogs[0]?.id ?? "menu-digital";
   const contactAnchor = menu.visual ? menu.visual.sections.find(section => section.type === "contact")?.id : "visitanos";
+  const headerLinks = style?.headerLinks !== undefined
+    ? (menu.visual?.sections ?? []).filter(section => !section.hidden).flatMap(section => {
+      const link = style.headerLinks?.find(link => link.sectionId === section.id);
+      return link ? [{ id: section.id, label: link.label }] : [];
+    })
+    : [...(!menu.visual || visualCatalogs.length > 0 ? [{ id: menuAnchor, label: "Nuestro menú" }] : []),
+      ...(contactAnchor ? [{ id: contactAnchor, label: "Visítanos" }] : [])];
   function selectCategory(id: string) {
     setTabCategory(id);
     setQuery("");
@@ -391,6 +398,7 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
     </> : activeCategories.map(category => <a href={"#" + category.id} key={category.id} onClick={() => setQuery("")}>{category.name}</a>)}
   </nav>;
   const menuTools = <div className="menu-tools">
+    {integrated && <div className="mobile-category-navigation">{categoryNav("in-menu")}</div>}
     {menuTabs && categoryNav("in-menu")}
     <label className="menu-search">
       <Search size={17} aria-hidden="true" /><span className="sr-only">Buscar un platillo o ingrediente</span>
@@ -570,15 +578,17 @@ export function MenuView({ menu, preview = false }: { menu: MenuData; preview?: 
       <header className={"restaurant-header" + (style?.fixedHeader === false ? " header-static" : "")}>
         <div className="menu-container topbar">
           <a href="#inicio" className="restaurant-brand" aria-label={menu.name + ", inicio"}>
-            {menu.logo ? <><Image src={menu.logo} width={44} height={44} alt="" loading="eager" unoptimized /><span>{menu.name}</span></>
-              : !style || style.icon === "utensils" ? <Image src={menuAssets + "/logo.png"} width={675} height={197} alt={menu.name} className="gusti-logo" loading="eager" unoptimized />
+            {menu.logo ? <><Image src={menu.logo} width={300} height={87} className="header-logo" alt="" loading="eager" unoptimized />{style?.showRestaurantName !== false && <span className="header-restaurant-name">{menu.name}</span>}</>
+              : !style || style.icon === "utensils" ? <><Image src={menuAssets + "/logo.png"} width={675} height={197} alt="" className="gusti-logo header-logo" loading="eager" unoptimized />{style?.showRestaurantName === true && <span className="header-restaurant-name">{menu.name}</span>}</>
               : <>{style.icon === "leaf" && <span className="brand-icon"><Leaf size={17} /></span>}<span>{menu.name}</span></>}
           </a>
           <div className="top-actions">
-            <nav className="header-links" aria-label="Navegación principal">
-              {(!menu.visual || visualCatalogs.length > 0) && <a href={"#" + menuAnchor}>Nuestro menú</a>}
-              {contactAnchor && <a href={"#" + contactAnchor}>Visítanos</a>}
-            </nav>
+            {headerLinks.length > 0 && <nav className="header-links" aria-label="Navegación principal">
+              {headerLinks.map(link => <a key={link.id} href={"#" + link.id} onClick={() => {
+                selectCategory("");
+                requestAnimationFrame(() => document.getElementById(link.id)?.scrollIntoView());
+              }}>{link.label}</a>)}
+            </nav>}
             {menu.money.enabled.length > 1 && <label className="currency-select"><span className="sr-only">Moneda</span><select value={currency} onChange={event => {
               setCurrency(event.target.value === "USD" ? "USD" : "MXN");
               setReview(null); setOpened(false);

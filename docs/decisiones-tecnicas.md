@@ -95,6 +95,8 @@ La prueba mide la respuesta HTTP del servidor. Quedan por medir LCP, INP y CLS e
 
 ## Secciones reutilizables y estilos heredados
 
+- La cabecera guarda opcionalmente `showRestaurantName` y `headerLinks` (ID de sección y etiqueta validada). La ausencia de estas claves conserva la navegación anterior; una lista vacía la desactiva. Los enlaces se resuelven contra las secciones visibles, siguiendo su orden, por lo que ocultar o eliminar una sección no deja enlaces rotos. El logotipo usa altura derivada de la cabecera y ajuste `contain`; los enlaces se desplazan horizontalmente si falta espacio. En móvil se ocultan los enlaces de cabecera, la navegación integrada y el nombre junto al logo, conservando moneda y carrito. No requiere migración SQL.
+
 - El menú y la vista previa comparten un marco centrado con ancho máximo de 1,360 px y ancho fluido en pantallas menores. Un contenedor exterior independiente guarda el fondo en `style.outerBackground`, validado como color hexadecimal y con negro como valor compatible para diseños anteriores. Las secciones usan todo el marco conservando sus márgenes internos; el pedido y los controles flotantes se alinean con él. No modifica el ancho del panel administrativo ni requiere migración SQL.
 
 - El diseño se normaliza a versión 3 al leerlo, sin escritura automática ni migración SQL. `banner` pasa a `hero` con variante apilada y `story` a `info` con imagen a la izquierda y la fotografía de respaldo original. Se conservan ID, contenido, archivos, posición y visibilidad. La incorporación histórica del bloque anterior a contacto se aplica solo a versión 1; no reaparece tras eliminarlo en versiones posteriores.
