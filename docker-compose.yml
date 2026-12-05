@@ -22,6 +22,8 @@ services:
       APP_ORIGIN: "${APP_ORIGIN:-}"
       ORDER_TRUST_PROXY: "${ORDER_TRUST_PROXY:-false}"
       MEDIA_MAX_MB: "${MEDIA_MAX_MB:-15}"
+      SHEETS_ENCRYPTION_KEY: "${SHEETS_ENCRYPTION_KEY:-}"
+      SHEETS_WORKER_ENABLED: "${SHEETS_WORKER_ENABLED:-true}"
       MEDIA_VIDEO_MAX_SECONDS: "${MEDIA_VIDEO_MAX_SECONDS:-30}"
     volumes:
       - menu_media:/app/storage

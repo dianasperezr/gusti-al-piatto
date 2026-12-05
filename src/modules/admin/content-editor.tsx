@@ -58,6 +58,7 @@ export function ContentEditor({ section, record, showEditor, entries, media, cat
   const form = showEditor && <>
         {record?.archivedAt ? <p>Registro archivado. Selecciónalo en la vista de archivados para restaurarlo.</p> : <ActionForm action={saveContent.bind(null, section, record?.id ?? null)}
           successDialog successHref={specialized ? newPath : undefined}>
+          {panel.kind === "PRODUCT" && <label>Identificador para Google Sheets<input name="sheetCode" inputMode="numeric" pattern="[0-9]{1,3}" maxLength={3} defaultValue={record?.sheetCode ? String(record.sheetCode).padStart(3, "0") : ""} placeholder="Automático al guardar" /><small>De 001 a 999. Usa el mismo identificador en la fila de Sheets para vincular este platillo.</small></label>}
           {panel.kind === "PRODUCT" ? <ProductFields record={record} category={productCategory} categories={categories} media={media} money={money} /> : panel.kind === "ANNOUNCEMENT" ? <AnnouncementFields record={record} media={media} timezone={timezone} /> : panel.kind === "PROMOTION" ? <PromotionFields record={record} media={media} targets={targets} timezone={timezone} /> : <>
           <label>Nombre<input name="name" required maxLength={120} defaultValue={record?.name ?? defaults[panel.kind]}
             placeholder={panel.kind === "HOURS" ? "Ej. Desayuno o cierre de Navidad" : undefined} /></label>

@@ -5,6 +5,7 @@ import { test } from "node:test";
 registerHooks({ resolve(specifier, context, nextResolve) {
   const mocks = {
     "server-only": "export {};",
+    "next/server": "export function after() {}",
     "@/modules/auth/session": "export async function requireUser() { if (!globalThis.promotionSave.authorized) throw new Error('Sin sesión'); return { id: 'editor' }; }",
     "@/lib/db": "export function db() { return globalThis.promotionSave.db; }",
     "@/modules/catalog/menu-cache": "export function invalidatePublicMenu() { globalThis.promotionSave.invalidated = true; }",

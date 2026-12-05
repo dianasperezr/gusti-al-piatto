@@ -1,0 +1,8 @@
+.sheets-settings { display: grid; gap: 1.25rem; max-width: 960px; }
+.sheets-settings .panel { min-width: 0; }
+.sheets-settings details { margin: 1rem 0; padding: 1rem; border: 1px solid #d9dfd5; border-radius: .75rem; }
+.sheets-settings summary { font-weight: 650; }
+.sheets-settings li { margin-block: .55rem; line-height: 1.6; }
+.sheets-settings code { overflow-wrap: anywhere; }
+.sheets-settings .action-form + .action-form { margin-top: .75rem; }
+@media (max-width: 640px) { .sheets-settings .field-grid { grid-template-columns: 1fr; } }

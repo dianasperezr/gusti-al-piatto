@@ -63,6 +63,26 @@ model LoginAttempt {
   @@index([resetAt])
 }
 
+model SheetsConnection {
+  id          String   @id @default("main")
+  spreadsheet String
+  title       String
+  email       String
+  credentials String
+  enabled     Boolean  @default(false)
+  bindings    Json     @default("[]")
+  baseline    Json     @default("{}")
+  pending     Json     @default("{}")
+  structure   Json     @default("{}")
+  scan        Json     @default("{}")
+  lastRun     DateTime?
+  intervalMinutes Int @default(1)
+  nextRunAt   DateTime?
+  lastAttempt DateTime?
+  message     String   @default("")
+  updatedAt   DateTime @updatedAt
+}
+
 model Content {
   id            String         @id @default(uuid())
   kind          ContentKind
@@ -72,6 +92,7 @@ model Content {
   archivedAt    DateTime?
   slug          String?        @unique
   externalId    String?        @unique
+  sheetCode     Int?           @unique
   priceCents    Int?
   usdCents      Int?
   subcategoryId String?

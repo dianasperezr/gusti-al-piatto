@@ -2,6 +2,14 @@
 
 CMS para un restaurante. El catálogo vive en `/menu` y el panel privado en `/admin`. La aplicación usa Next.js, Prisma y PostgreSQL.
 
+## Integración con Google Sheets
+
+En Estado, **eliminar/deleted** elimina el platillo y vacía sus filas y variantes en Sheets. **inactivo/inactive** establece Disponible en **No**, también al desactivar desde el panel. Reactivar conserva esa indisponibilidad hasta marcar Disponible de nuevo. La eliminación comprueba dependencias y conserva las filas vecinas y el formato.
+
+En **Configuración → Google Sheets**, conecta una cuenta de servicio y un archivo para sincronizar platillos y categorías. Incluye pestañas por categoría, códigos 001–999, detección de conflictos y reintentos. **Plantilla** se usa solo como referencia; sus cambios de orden de columnas reconocidas se adaptan automáticamente. Programa la sincronización cada día, 12 h, 6 h, 1 h, 30 min, 15 min o 1 min; entre vencimientos no se consulta Google. Consulta [configuración y operación](docs/google-sheets.md) para preparar la clave de cifrado, vincular un archivo existente y conocer los límites y reglas de borrado. Aplica `pnpm db:deploy`, regenera Prisma y reinicia al actualizar.
+
+La sincronización toma **Plantilla** como referencia: A identificador, B tipo (Principal/Variante), C nombre, D descripción corta, E descripción completa, F ingredientes y G precio. Las variantes tienen filas propias. **Sincronizar ahora** completa campos y registros faltantes; los platillos sin categoría van a una pestaña propia. Ante cambios de columnas, usa **Escanear estructura → Aplicar vinculaciones detectadas** antes de continuar.
+
 ## Desarrollo
 
 Requisitos: Node.js 24, pnpm 10.34.9 y PostgreSQL. Puedes levantar PostgreSQL con Docker Compose.

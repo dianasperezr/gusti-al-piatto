@@ -1,6 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
+import { codeSchema } from "@/modules/sheets/model";
 import { revalidatePath } from "next/cache";
 import { invalidatePublicMenu } from "@/modules/catalog/menu-cache";
 import { redirect } from "next/navigation";
@@ -208,7 +209,14 @@ export async function saveContent(section: string, suppliedId: string | null, _:
       }
 
       const active = status?.active ?? (!form.has("manageStatus") || values.active === "on");
+      if (isProduct && !active) storedOptions = { ...storedOptions, available: false };
+      if (isProduct && values.sheetCode) {
+        const code = codeSchema.parse(values.sheetCode);
+        const reserved = await tx.$queryRaw<{ contentId: string }[]>`SELECT "contentId" FROM "CatalogCode" WHERE code=${code}`;
+        if (reserved.some(row => row.contentId !== id)) throw new Error("Revisa el identificador: está reservado para otro platillo. Elige otro código de 001 a 999.");
+      }
       const data = { ...content, categoryId, subcategoryId, options: storedOptions, active,
+        ...(isProduct && values.sheetCode ? { sheetCode: codeSchema.parse(values.sheetCode) } : {}),
         priceCents: storedPrice, slug };
       const record = panel.singleton && id
         ? await tx.content.upsert({ where: { id }, update: data, create: { ...data, id, kind: panel.kind } })
@@ -309,7 +317,12 @@ export async function manageContent(section: string, ids: string[], command: z.i
         if (["publish", "activate"].includes(operation) && panel.kind === "ANNOUNCEMENT" && list.some(record => !record.mediaId)) {
           throw new Error("Selecciona una imagen o un video en cada aviso antes de activarlo.");
         }
-        await tx.content.updateMany({ where: { id: { in: valid } }, data: edits[operation] });
+        if (panel.kind === "PRODUCT" && ["deactivate", "archive"].includes(operation)) {
+          for (const record of list) {
+            const options = record.options && typeof record.options === "object" && !Array.isArray(record.options) ? record.options : {};
+            await tx.content.update({ where: { id: record.id }, data: { ...edits[operation], options: { ...options, available: false } } });
+          }
+        } else await tx.content.updateMany({ where: { id: { in: valid } }, data: edits[operation] });
       }
       await tx.audit.create({ data: { userId: actor.id, action: "Gestión de catálogo: " + operation, target: panel.title + " · " + list.length } });
     });

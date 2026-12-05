@@ -23,6 +23,7 @@ const groups = [
     ["monedas", "/admin/monedas", "Monedas y precios", CircleDollarSign, true],
   ] },
   { name: "Herramientas y ajustes", items: [
+    ["google-sheets", "/admin/google-sheets", "Google Sheets", Grid2x2, true],
     ["configuracion", "/admin/configuracion", "Configuración", Settings, true],
   ] },
 ] as const;

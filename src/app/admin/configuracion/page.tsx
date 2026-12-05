@@ -4,6 +4,7 @@ import { AdminShell } from "@/modules/admin/shell";
 import { requireUser } from "@/modules/auth/session";
 
 const sections = [
+  { href: "/admin/google-sheets", title: "Google Sheets", description: "Conecta tu archivo y sincroniza platillos y categorías en ambas direcciones.", Icon: History },
   { href: "/admin/usuarios", title: "Usuarios y permisos", description: "Gestiona cuentas, roles y acceso al panel.", Icon: Users },
   { href: "/admin/auditoria", title: "Historial y auditoría", description: "Consulta los cambios realizados en el restaurante.", Icon: History },
 ];

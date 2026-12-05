@@ -32,6 +32,7 @@
     "@prisma/client": "^7",
     "clsx": "^2",
     "dotenv": "^17",
+    "google-auth-library": "^11.3.4",
     "lucide-react": "^1",
     "next": "^16",
     "pg": "^8",
@@ -45,6 +46,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^24",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

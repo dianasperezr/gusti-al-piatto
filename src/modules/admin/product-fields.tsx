@@ -37,6 +37,7 @@ export function ProductFields({ record, category, categories, media, money }: {
       <MediaPicker label="Fotos y videos del platillo" name="mediaSequence" multiple ordered cover initial={media}
         selected={[...new Set([record?.mediaId, ...record?.gallery.map(item => item.mediaId) ?? []].filter((id): id is string => !!id))]} />
     </section>
-    <label className="check product-availability"><input name="available" type="checkbox" defaultChecked={options.available} />Disponible para agregar al pedido</label>
+    <label className="check product-availability"><input name="available" type="checkbox" defaultChecked={record?.active !== false && options.available} />Disponible para agregar al pedido</label>
+    <small>Desactivar el platillo desmarca su disponibilidad al guardar, también desde Google Sheets. Para volver a ofrecerlo, actívalo y marca esta opción.</small>
   </div>;
 }
